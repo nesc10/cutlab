@@ -1,4 +1,4 @@
-import { kingOyster, flatLeaf, cabbageHead } from './botanical.ts'
+import { kingOyster, flatLeaf, cabbageHead, shanghaiBokChoy, pepperWall } from './botanical.ts'
 import type { Manifold, ManifoldToplevel, Vec3 } from 'manifold-3d'
 
 export type Food = {
@@ -87,7 +87,10 @@ export const foods: Food[] = [
 ]
 
 export const deg = Math.PI / 180
-export function model(api: ManifoldToplevel, f: Food): Manifold {
+export function preparation(f: Food, cut: string) {
+  return cut === 'pepper' ? '去头尾、去籽和白筋，纵向剖开。取一片展开的椒壁，平放后切丝。' : f.prep
+}
+export function model(api: ManifoldToplevel, f: Food, cut?: string): Manifold {
   const { Mesh, Manifold: M } = api,
     { length: L, diameter: D, id } = f
   if (['king', 'napa', 'bok', 'spinach'].includes(id)) {
@@ -97,7 +100,9 @@ export function model(api: ManifoldToplevel, f: Food): Manifold {
     return stock
   }
   if (['napaHead', 'napaHalf', 'cabbage'].includes(id)) return cabbageHead(api, f)
-  if (['shanghai', 'broccoli', 'cauliflower'].includes(id)) return complexModel(api, f)
+  if (cut === 'pepper') return pepperWall(api, f)
+  if (id === 'shanghai') return shanghaiBokChoy(api, f)
+  if (['broccoli', 'cauliflower'].includes(id)) return floretModel(api)
   const r = D / 2,
     vs: number[] = [],
     tris: number[] = []
@@ -176,6 +181,8 @@ export function model(api: ManifoldToplevel, f: Food): Manifold {
         radius *=
           Math.sin(Math.PI * u) ** (tip ? 0.54 : 0.83) * (1 + 0.035 * Math.cos(5 * a + 3 * t))
         if (tip) radius *= 1.24 - 0.77 * t
+        if (id === 'onion') radius *= 1.14 - 0.38 * t + 0.035 * Math.cos(9 * a)
+        if (id === 'tomato') radius *= 1 + 0.037 * Math.cos(5 * a + 4 * t)
         if (id === 'sweet') {
           z = Math.sin(6 * t) * 4
           aspect = 0.85
@@ -194,13 +201,13 @@ export function model(api: ManifoldToplevel, f: Food): Manifold {
         }
       } else if (['pepper', 'bell'].includes(id)) {
         radius *=
-          (0.86 + 0.095 * Math.cos(4 * a) + 0.023 * Math.sin(7 * a)) *
+          (0.85 + 0.13 * Math.cos(4 * a + t * 0.36) + 0.025 * Math.sin(7 * a)) *
           (0.93 + 0.07 * Math.sin(t * Math.PI)) *
           (id === 'pepper' ? 1.1 - 0.29 * t : 1)
       } else {
         radius *= 0.96 + 0.017 * Math.cos(6 * a + 2 * t) + 0.015 * Math.sin(21 * t)
         if (id === 'lettuce' || id === 'yam') radius *= 1 - 0.22 * t
-        if (id === 'zucchini') radius *= 1 - 0.1 * Math.cos(t * 4)
+        if (id === 'zucchini') radius *= (1 - 0.1 * Math.cos(t * 4)) * (1 + 0.024 * Math.cos(9 * a))
         if (id === 'cucumber') radius *= 1 - 0.14 * Math.cos(t * 6.28)
         if (id === 'bean' || id === 'longbean') {
           radius *= 0.94 + 0.07 * Math.cos(52 * t)
@@ -399,9 +406,9 @@ foods.push(
     59,
     '42813b',
     'bbd978',
-    '椒壁包围空腔，内侧有残留的纵向筋。',
-    '先去蒂去籽，切去突出的白筋。示范从净椒开始。',
-    'pepper rings half quarter',
+    '椒壁包围空腔，内侧有纵向的白筋。',
+    '洗净去头尾，取出籽和白筋，保留筒状椒壁。',
+    'rings pepper half quarter',
   ),
   item(
     'bell',
@@ -413,7 +420,7 @@ foods.push(
     'eb4930',
     'ff9671',
     '较厚的分瓣椒壁围成空腔。',
-    '去蒂去籽，修净白筋，先洗净擦干。',
+    '洗净去头尾，去籽和白筋，保留筒状椒壁。',
     'rings pepper half quarter',
   ),
   item(
@@ -585,7 +592,7 @@ foods.push(
     '347637',
     'c2db8d',
     '绿色叶柄宽厚，接近根部时聚拢。',
-    '剥去老叶，洗净根部泥沙，取小棵示范。',
+    '剥去老叶，洗净根部泥沙，取一小棵，根部朝左。',
     'leaf half chunk',
   ),
   item(
@@ -830,11 +837,8 @@ foods.push(
     },
   },
 )
-function complexModel(api: ManifoldToplevel, f: Food) {
+function floretModel(api: ManifoldToplevel) {
   const M = api.Manifold,
-    L = f.length,
-    D = f.diameter,
-    id = f.id,
     parts: Manifold[] = []
   function oval(center: Vec3, size: Vec3, angles: Vec3 = [0, 0, 0], quality = 16) {
     const sphere = M.sphere(1, quality),
@@ -845,41 +849,25 @@ function complexModel(api: ManifoldToplevel, f: Food) {
     scaled.delete()
     turned.delete()
   }
-  if (id === 'broccoli' || id === 'cauliflower') {
-    oval([-27, 0, 0], [24, 12, 12])
-    for (const a of [-1, 1])
-      for (const b of [-1, 1]) {
-        oval([-3, a * 10, b * 10], [31, 6.8, 6.8], [0, -b * 24, a * 25])
-        oval([26, 20 * a, 20 * b], [20, 17, 17])
-        for (let i = 0; i < 12; i++) {
-          const theta = (i * Math.PI) / 6
-          oval(
-            [
-              33 + 5 * Math.cos(theta * 5),
-              20 * a + 11 * Math.cos(theta),
-              20 * b + 11 * Math.sin(theta),
-            ],
-            [12, 8, 8],
-            [0, 0, 0],
-            8,
-          )
-        }
+  oval([-27, 0, 0], [24, 12, 12])
+  for (const a of [-1, 1])
+    for (const b of [-1, 1]) {
+      oval([-3, a * 10, b * 10], [31, 6.8, 6.8], [0, -b * 24, a * 25])
+      oval([26, 20 * a, 20 * b], [20, 17, 17])
+      for (let i = 0; i < 12; i++) {
+        const theta = (i * Math.PI) / 6
+        oval(
+          [
+            33 + 5 * Math.cos(theta * 5),
+            20 * a + 11 * Math.cos(theta),
+            20 * b + 11 * Math.sin(theta),
+          ],
+          [12, 8, 8],
+          [0, 0, 0],
+          8,
+        )
       }
-  } else {
-    for (let i = -2; i <= 2; i++) {
-      const y = i * 3,
-        z = Math.sin(i * 2.7) * D * 0.19
-      const k = 1 - 0.058 * Math.abs(i)
-      oval([-0.26 * L, y * 0.55, z * 0.34], [0.25 * L, 3.1, D * 0.17], [0, -z * 0.65, i * 3])
-      oval(
-        [0.198 * L * k, y * 1.9, z],
-        [L * 0.299 * k, 2.3, D * 0.34 * k],
-        [i * 5, -z * 0.65, i * 3],
-        24,
-      )
-      oval([0, y, z * 0.7], [L * 0.36, 2.4, D * 0.038], [0, -z * 0.65, i * 3])
     }
-  }
   const combined = M.union(parts),
     solid = combined.asOriginal()
   parts.forEach((p) => p.delete())

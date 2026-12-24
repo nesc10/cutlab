@@ -42,7 +42,7 @@ import {
   ArrowRight,
   ChartNoAxesColumnIncreasing,
 } from 'lucide-react'
-import { foods, type Food } from './produce.ts'
+import { foods, preparation, type Food } from './produce.ts'
 import { methods, safety, safetyLink, meatSafety, meatSafetyLink } from './catalog.ts'
 import { cameras, guides as defaults, type CameraName, type Inspect } from './settings.ts'
 import { sample } from './timeline.ts'
@@ -356,7 +356,7 @@ function App() {
       <h4>{food.name}的结构</h4>
       <p>
         {food.structure}
-        {food.prep}
+        {preparation(food, cut)}
       </p>
       <h4>示例尺寸</h4>
       <p>{current.size}。可按食材粗细调整。</p>
@@ -377,7 +377,6 @@ function App() {
         'baton',
         'brunoise',
         'half',
-        'pepper',
         'moon',
         'fan',
         'quarter',
@@ -869,7 +868,7 @@ function App() {
             {inspect === 'live' && frame && time > 0 && !preview && !frame.finish && (
               <div className="cue">
                 {frame.part === '备菜' ? (
-                  food.prep
+                  preparation(food, cut)
                 ) : (
                   <>
                     <b>第 {frame.i + 1} 刀</b> · {frame.stroke.label} · {frame.part}

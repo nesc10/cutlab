@@ -337,7 +337,11 @@ export function foodMaterial(f: Food, skin: boolean) {
           : ''
       }
       ${['bok', 'napa', 'napaHead', 'napaHalf', 'spinach'].includes(id) ? leafPattern(id) : ''}
-      ${id === 'shanghai' ? 'diffuseColor.rgb=mix(vec3(.64,.78,.42),diffuseColor.rgb,smoothstep(.22,.6,along));diffuseColor.rgb*=.85+.25*noise2(p.xz*.4);' : ''}
+      ${id === 'shanghai' ? 'diffuseColor.rgb=mix(vec3(.52,.74,.29),diffuseColor.rgb,smoothstep(.28,.63,along));diffuseColor.rgb*=.8+.32*noise2(vec2(p.x*.087,ang*39.));' : ''}
+      ${id === 'onion' ? 'diffuseColor.rgb*=.78+.32*noise2(vec2(p.x*.031,ang*36.))+.16*sin(ang*15.);diffuseColor.rgb=mix(vec3(.78,.51,.52),diffuseColor.rgb,smoothstep(.02,.15,along));' : ''}
+      ${id === 'tomato' ? 'diffuseColor.rgb=mix(vec3(.62,.37,.07),diffuseColor.rgb,smoothstep(.002,.018,along+.004*sin(ang*5.)));' : ''}
+      ${['cucumber', 'zucchini'].includes(id) ? 'diffuseColor.rgb*=.67+.43*noise2(vec2(p.x*.035,ang*16.))+.24*smoothstep(.66,.91,fleck)+.12*sin(ang*13.);' : ''}
+      ${['pepper', 'bell'].includes(id) ? 'if(along<.001 || along>.999)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.9,.78,.36),.35);' : ''}
       ${['broccoli', 'cauliflower'].includes(id) ? 'diffuseColor.rgb=mix(vec3(.48,.69,.21),diffuseColor.rgb,smoothstep(.54,.77,along));diffuseColor.rgb*=.72+.44*noise2(p.xz*2.2);' : ''}
       ${
         id === 'king'
@@ -350,7 +354,7 @@ export function foodMaterial(f: Food, skin: boolean) {
         diffuseColor.rgb = mix(stem,top,cap);`
           : ''
       }
-      ${['leek', 'scallion', 'lotus', 'winter', 'pumpkin', 'yam', 'cucumber'].includes(id) ? 'if(along<.0001||along>.9999)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.96,.89,.64),.55);' : ''}
+      ${['leek', 'scallion', 'lotus', 'winter', 'pumpkin', 'yam', 'cucumber', 'zucchini', 'lettuce'].includes(id) ? 'if(along<.0001||along>.9999)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.96,.89,.64),.55);' : ''}
       ${id === 'potato' ? 'diffuseColor.rgb*=1.-.55*smoothstep(.8,1.,noise2(st*.65));' : ''}`
            : `${inner} diffuseColor.rgb*=.93+fleck*.08+.045*sin(90.*rad+fleck);`
      }

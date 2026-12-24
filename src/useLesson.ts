@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { Food } from './produce.ts'
+import { preparation, type Food } from './produce.ts'
 import type { Lesson, Manual } from './engine.ts'
 import { jump, lessonSteps, stops } from './timeline.ts'
 import { unpackLesson } from './lessonFile.ts'
@@ -29,7 +29,7 @@ export function useLesson(
   const cache = useRef<{ key: string; lesson: Lesson } | null>(null)
   const [busy, setBusy] = useState(true)
   const [retry, reload] = useState(0)
-  const steps = useMemo(() => lessonSteps(lesson, food.prep), [lesson, food.prep])
+  const steps = useMemo(() => lessonSteps(lesson, preparation(food, cut)), [lesson, food, cut])
   const chapters = useMemo(() => steps.map((s) => s.at), [steps])
   function seek(t: number) {
     clock.current = t

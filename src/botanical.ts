@@ -139,6 +139,68 @@ export function flatLeaf(api: ManifoldToplevel, f: Food) {
   )
 }
 
+export function shanghaiBokChoy(api: ManifoldToplevel, f: Food) {
+  const leaves = []
+  for (let i = 0; i < 7; i++) {
+    const inner = i >= 5
+    const theta = inner ? (i - 5) * Math.PI + 0.57 : (tau * i) / 5 + 0.21
+    const length = f.length * (inner ? 0.79 : 1 - 0.06 * Math.sin(i) ** 2)
+    const leaf = sweep(
+      api,
+      33,
+      32,
+      (k, a) => {
+        const t = k / 32,
+          across = Math.sin(a)
+        const blade = ease((t - 0.34) / 0.38)
+        const tip = Math.sqrt(1 - 0.99 * Math.max(0, (t - 0.7) / 0.3) ** 2)
+        const width = (8 + 3 * Math.sin(6 * t) + blade * 14) * tip * (inner ? 0.67 : 1)
+        const edge = across * width * (1 + 0.044 * blade * Math.sin(42 * t + 2 * across))
+        const center = inner ? 2 + 7 * t : 3 + 16 * ease(t / 0.27) + 9 * blade
+        const radius =
+          center +
+          (1.1 + 4.8 * (1 - blade)) * Math.cos(a) -
+          (3 + 3 * blade) * across ** 2 * tip +
+          blade * 1.2 * Math.cos(28 * t + across)
+        return [
+          -f.length / 2 + t * length,
+          radius * Math.cos(theta) - edge * Math.sin(theta),
+          radius * Math.sin(theta) + edge * Math.cos(theta),
+        ]
+      },
+      false,
+      true,
+    )
+    leaves.push(leaf)
+  }
+  const bunch = api.Manifold.union(leaves)
+  const result = bunch.asOriginal()
+  bunch.delete()
+  for (const leaf of leaves) leaf.delete()
+  return result
+}
+
+export function pepperWall(api: ManifoldToplevel, f: Food) {
+  const wall = sweep(
+    api,
+    25,
+    40,
+    (i, a) => {
+      const t = i / 24,
+        w = Math.sin(a),
+        v = Math.cos(a)
+      const width = f.diameter * 0.39 * (f.id === 'pepper' ? 1.06 - 0.19 * t : 1)
+      const y = 3 * w * w + (f.id === 'pepper' ? 2.4 : 3.25) * Math.sign(v) * Math.abs(v) ** 0.35
+      return [f.length * (t - 0.5), y + 0.5 * Math.sin(t * 8 + w * 5), width * w]
+    },
+    false,
+    true,
+  )
+  const result = wall.asOriginal()
+  wall.delete()
+  return result
+}
+
 // Contoured leaf bundles with actual gaps, joined through the root.
 export function cabbageHead(api: ManifoldToplevel, f: Food) {
   const napa = f.id !== 'cabbage',

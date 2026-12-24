@@ -63,7 +63,7 @@ export function buildLesson(
     waste: number[] = [],
     done: number[] = []
   const solids = new Map<number, Manifold>()
-  const source = model(api, f),
+  const source = model(api, f, manual ? undefined : cut),
     skin = source.originalID()
   function register(s: Manifold) {
     const data = s.getMesh(),
@@ -292,6 +292,14 @@ export function buildLesson(
             )
         }
       }
+    } else if (cut === 'pepper') {
+      series(
+        R * 0.78,
+        5,
+        0,
+        '展开椒壁纵切',
+        '取一片去筋的椒壁放平，沿长边等距切丝。边缘较窄，最后一条保留自然形状。',
+      )
     } else if (cut === 'kingPlank') {
       along(18, 0, '切下外侧一片', '沿菌柄从根端到盖端对刀。观察弧形外片的厚薄。', 'both', 6)
       for (let at = 12; at >= -18; at -= 6)
@@ -393,9 +401,7 @@ export function buildLesson(
     } else if (cut === 'trim') {
       cross(-L + 6, 90, '切去根端', '沿根端向内少许，竖直落刀。', 'plus')
       cross(L - 6, 90, '切去尾端', '观察尾端形状，尽量保留能用的部分。', 'minus')
-    } else if (
-      ['half', 'quarter', 'moon', 'fan', 'wedge', 'grain', 'across', 'pepper'].includes(cut)
-    ) {
+    } else if (['half', 'quarter', 'moon', 'fan', 'wedge', 'grain', 'across'].includes(cut)) {
       along(0, 0, '沿中线剖开', '让刀刃顺着食材的长轴，平稳纵切。')
       if (['quarter', 'fan', 'wedge'].includes(cut))
         along(0, 90, '再纵切两半', '把切面贴板，分别从中心分开。动画保留拼合位置以便观察。')
@@ -413,8 +419,7 @@ export function buildLesson(
           '保持切面稳定，垂直长轴横切，分批处理。',
         )
       }
-      if (['grain', 'pepper'].includes(cut))
-        series(R, 5, 90, '沿纹理纵切', '顺长轴切开，控制相邻刀口的间隔。')
+      if (cut === 'grain') series(R, 5, 90, '沿纹理纵切', '顺长轴切开，控制相邻刀口的间隔。')
     } else if (['shred', 'baton', 'brunoise', 'sheet'].includes(cut)) {
       const size = cut === 'baton' ? 6 : cut === 'sheet' ? 4 : 3
       const len = Math.min(L - 2, cut === 'baton' ? 25 : 23)

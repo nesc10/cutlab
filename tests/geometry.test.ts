@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import Module from 'manifold-3d'
+import { lessonSteps, sample, jump } from '../src/timeline.ts'
 import { foods, deg } from '../src/produce.ts'
 import { buildLesson, type Piece } from '../src/engine.ts'
 
@@ -23,7 +24,25 @@ function closed(p: Piece) {
 for (const food of foods)
   for (const cut of food.cuts)
     test(food.id + ' ' + cut, () => {
-      const { pieces, strokes, results, waste } = buildLesson(api, food, cut)
+      const lesson = buildLesson(api, food, cut)
+      const { pieces, strokes, results, waste } = lesson
+      const steps = lessonSteps(lesson, food.prep)
+      const points = steps.map((s) => s.at)
+      for (let i = 1; i < steps.length; i++) {
+        assert.equal(jump(points, points[i - 1], 1), points[i])
+        assert.equal(jump(points, points[i], -1), points[i - 1])
+        const frame = sample(lesson, points[i])
+        if (i === steps.length - 1) assert.equal(frame.arrange, 1)
+        else assert.equal(frame.stroke.label, steps[i].title)
+      }
+      if (cut === 'pepper') {
+        assert.ok(pieces[0].box.max[1] - pieces[0].box.min[1] < 11)
+        assert.ok(strokes.every((s) => s.angle === 0 && s.pitch === 5))
+      }
+      if (['pepper', 'bell'].includes(food.id) && cut === 'rings') {
+        assert.equal(pieces[0].genus, 1)
+        for (const id of results) assert.equal(pieces[id].genus, 1)
+      }
       assert.ok(strokes.length > 0)
       assert.equal(pieces[0].skinEnd - pieces[0].skinStart, pieces[0].indices.length)
       const sum = [...results, ...waste].reduce((s, i) => s + pieces[i].volume, 0)
