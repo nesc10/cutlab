@@ -2,7 +2,7 @@
 
 Phase 5 Web delivery, 24 December 2026. The requested architecture is a shared TypeScript core, React Web delivery first and native WeChat UI later. All solids and materials are procedural. The local checkout is now named `cutlab`. Run commands from this directory and restart previously running Vite processes after a folder rename.
 
-Completed work covers 39 ingredients across 70 preparation entries, 39 named methods and 271 pairings, deterministic playback, step and observation modes, manual experiments, search, local learning history, bookmarks, responsive controls, a static build and recorded examples. The latest run passed 285 Node checks and the production browser suite. See [TEST_REPORT.md](TEST_REPORT.md) for inputs and tolerances.
+Completed work covers 39 ingredients across 70 preparation entries, 39 named methods and 271 pairings, deterministic playback, step and observation modes, manual experiments, search, URL deep linking and link copying, local learning history, bookmarks, responsive controls, a static build, GitHub Pages Actions workflow, MIT license, favicon/OG social metadata and recorded examples. The latest run passed 286 Node checks and the production browser suite. See [TEST_REPORT.md](TEST_REPORT.md) for inputs and tolerances.
 
 See [VIDEO_REVIEW.md](VIDEO_REVIEW.md) for time-linked checks of four user references. The latest changes group repeated strokes in guided playback, remove dish data, add six boneless proteins, separate napa preparations, and refine stems, caps, leaves, pepper walls and the final layout.
 

@@ -1,14 +1,14 @@
 # Release verification
 
-Local run on 24 December 2026. Apple Silicon macOS, Node 25.6.1, TypeScript, Vite and Playwright. The local release URL was http://127.0.0.1:4173/. No public deployment.
+Local run on 24 December 2026. Apple Silicon macOS, Node 25.6.1, TypeScript, Vite and Playwright. The local release URL was http://127.0.0.1:4173/. GitHub Pages deployment is configured in `.github/workflows/deploy.yml`.
 
 ## Automated checks
 
 |Check|Outcome|
 |---|---|
 |`npm run build`|Pass. Type checking and all 271 lesson encode/decode comparisons passed. The packaged lesson files total 58,400,016 bytes.|
-|`npm test`|285 passed, 0 failed, 0 skipped in 22.06 seconds. 271 pairing cases and fourteen content, timing, topology and spacing regressions.|
-|`CUTLAB_URL=http://127.0.0.1:4173/ npm run browser`|Chromium 161.0.8219.4 full flow, WebKit 27.2 and Firefox 162.0.1 smoke checks. The three normal WebGL2 runs recorded zero console and page errors. [Machine-readable results](evidence/browser.json).|
+|`npm test`|286 passed, 0 failed, 0 skipped. 271 pairing cases and fifteen content, URL routing, timing, topology and spacing regressions.|
+|`CUTLAB_URL=http://127.0.0.1:4173/ npm run browser`|Chromium 161.0.8219.4 full flow (including URL deep links for lessons and lab mode), WebKit 27.2 and Firefox 162.0.1 smoke checks. The three normal WebGL2 runs recorded zero console and page errors. [Machine-readable results](evidence/browser.json).|
 |`node --experimental-strip-types tests/coverage.mjs`|Verified 39 unique library rows in source order and reached all 70 starting forms and 271 lessons through the production picker. Each opened at the first cutting action at 0 and reached the final frame. Tested mobile search and switching among all six gourd entries.|
 |`node tests/gallery.mjs`|Rendered 271 final states across 17 image sheets in the development viewer. Inspected the overview and revisited dense arrangements and longitudinal halves.|
 |`node scripts/demo.mjs`|Recorded real browser states at fixed sample times. Verified 2,430 H.264 frames at 18 fps, 1360 × 850, 135 seconds, no audio. Inspected a contact sheet of the recording. The recording uses the grouped library, two navigation tabs and the separate starting form control. The thirteen examples use independent playback speeds for review.|

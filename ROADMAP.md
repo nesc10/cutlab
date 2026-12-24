@@ -15,4 +15,4 @@
 2. Extend the verified root-stop sequence to onion dice only after checking the orientation and remaining bridge at each pass. Follow with unfolding scallion whites and mincing ginger. See [the source comparisons](VIDEO_REVIEW.md).
 3. Test the first course and the heaviest leafy course on actual phones. Measure peak memory, frame times and cold downloads before expanding the Mini Program catalog.
 
-The next platform milestone is a native WeChat test client for carrot, lotus and potato. Reuse the shared course data. Validate package footprint, context creation, compressed file decoding and touch input before attempting the experimental geometry kernel. No public deployment or external account changes are scheduled.
+The next platform milestone is a native WeChat test client for carrot, lotus and potato. Reuse the shared course data. Validate package footprint, context creation, compressed file decoding and touch input before attempting the experimental geometry kernel. Static Web deployment is automated for GitHub Pages via `.github/workflows/deploy.yml`.
