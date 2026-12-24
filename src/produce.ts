@@ -1,4 +1,5 @@
 import {
+  curvedSection,
   greenOnion,
   kingOyster,
   flatLeaf,
@@ -106,6 +107,7 @@ export function model(api: ManifoldToplevel, f: Food): Manifold {
   if (['napaHead', 'napaHalf', 'cabbage'].includes(id)) return cabbageHead(api, f)
   if (id === 'pepper' || id === 'bell') return wholePepper(api, f)
   if (id === 'scallion' || id === 'leek') return greenOnion(api, f)
+  if (id === 'pumpkin' || id === 'celery') return curvedSection(api, f)
   if (id === 'winter') {
     // A thick crosswise market slice rests on the cut face.
     const disk = M.cylinder(28, L / 2, L / 2, 96, true)
@@ -153,19 +155,9 @@ export function model(api: ManifoldToplevel, f: Food): Manifold {
         z = r * (shift + profile * w * (1 + 0.038 * Math.sin(14 * t + a * 3)))
         y = height * ((v + 1) * 0.5 * taper * (1 + 0.035 * Math.cos(16 * t + 4 * a)) - 0.5)
         radius = 0
-      } else if (id === 'pumpkin' || id === 'celery') {
-        const radial = Math.sin(a)
-        const depth = id === 'celery' ? 0.25 : 0.6
-        radius *= 0.96 + 0.025 * Math.sin(Math.PI * t)
-        aspect = depth
-        y = (id === 'celery' ? 0.34 : 0.23) * r * radial * radial
-        if (id === 'pumpkin') y += 0.65 * Math.sin(12 * a)
       } else if (id === 'shiitake') {
-        radius *= Math.sin(Math.PI * u) * (1 + 0.025 * Math.sin(7 * a + 9 * t))
-        if (id === 'shiitake') {
-          aspect = 0.45
-          if (Math.cos(a) < 0) aspect = 0.08
-        }
+        radius *= Math.sin(Math.PI * u) ** 0.84 * (1 + 0.031 * Math.sin(7 * a + 9 * t))
+        aspect = Math.cos(a) < 0 ? 0.12 : 0.58
       } else if (id === 'carrot') {
         radius *=
           Math.pow(1 - Math.pow(1 - t, 32), 0.36) *
@@ -194,7 +186,14 @@ export function model(api: ManifoldToplevel, f: Food): Manifold {
         const tip = ['garlic', 'rice', 'daikon'].includes(id)
         radius *=
           Math.sin(Math.PI * u) ** (tip ? 0.54 : 0.83) * (1 + 0.035 * Math.cos(5 * a + 3 * t))
-        if (tip) radius *= 1.24 - 0.77 * t
+        if (id === 'daikon')
+          radius =
+            r *
+            (1 - 0.52 * t) *
+            (1 - (1 - t) ** 36) ** 0.24 *
+            (1 - t ** 10) ** 0.49 *
+            (1 + 0.02 * Math.sin(a * 5 + t))
+        else if (tip) radius *= 1.24 - 0.77 * t
         if (id === 'onion') radius *= 1.14 - 0.38 * t + 0.035 * Math.cos(9 * a)
         if (id === 'tomato') radius *= 1 + 0.037 * Math.cos(5 * a + 4 * t)
         if (id === 'sweet') {
@@ -206,23 +205,36 @@ export function model(api: ManifoldToplevel, f: Food): Manifold {
           z = 4 * Math.sin(4 * t)
         }
         if (id === 'garlic') {
-          aspect = 0.71
+          aspect = Math.cos(a) < 0 ? 0.22 : 0.92
+          radius *= 1 + 0.085 * Math.cos(3 * a)
           z = 4 * t * t
         }
         if (id === 'ginger') {
-          radius *= 0.92 + 0.12 * Math.cos(17 * t + 2 * a)
+          const bud = Math.exp(-((t - 0.32) ** 2) / 0.009) * Math.max(0, Math.sin(a)) ** 4
+          radius *= 0.94 + 0.105 * Math.cos(18 * t + Math.sin(a) * 1.4) + 0.48 * bud
           aspect = 0.76
         }
       } else {
         radius *= 0.96 + 0.017 * Math.cos(6 * a + 2 * t) + 0.015 * Math.sin(21 * t)
-        if (id === 'lettuce' || id === 'yam') radius *= 1 - 0.22 * t
-        if (id === 'zucchini') radius *= (1 - 0.1 * Math.cos(t * 4)) * (1 + 0.024 * Math.cos(9 * a))
-        if (id === 'cucumber') radius *= 1 - 0.14 * Math.cos(t * 6.28)
-        if (id === 'bean' || id === 'longbean') {
-          radius *= 0.94 + 0.07 * Math.cos(52 * t)
-          aspect = 0.82
-        }
         z = Math.sin(t * 4.7) * r * 0.17
+        if (id === 'lettuce') radius *= (1.08 - 0.34 * t) * (1 + 0.025 * Math.cos(a * 10))
+        if (id === 'yam') radius *= (1 - 0.18 * t) * (1 + 0.036 * Math.sin(11 * t + a))
+        if (id === 'zucchini')
+          radius *=
+            (0.82 + 0.19 * t + 0.033 * Math.cos(9 * a)) *
+            (1 - 0.28 * (1 - t) ** 23) *
+            Math.sqrt(1 - 0.982 * t ** 14)
+        if (id === 'cucumber')
+          radius *= (1 - 0.1 * Math.cos(t * 6.28)) * (1 - 0.64 * (1 - t) ** 36 - 0.82 * t ** 36)
+        if (id === 'bean' || id === 'longbean') {
+          const pod = id === 'bean'
+          radius *=
+            (0.93 + 0.087 * Math.cos((pod ? 38 : 59) * t)) *
+            (1 - 0.68 * (1 - t) ** 26 - 0.88 * t ** 23)
+          radius *= 1 + 0.064 * Math.cos(4 * a)
+          aspect = pod ? 0.61 : 0.84
+          z = (pod ? 7 : 10) * Math.sin(3.65 * t + 0.35) + (pod ? 3 : 1.5) * Math.sin(9 * t)
+        }
       }
       vs.push(x, y + radius * aspect * Math.cos(a), z + radius * Math.sin(a))
       const b = i * N + j,
@@ -304,7 +316,7 @@ foods.push(
     'eee9d3',
     'fffef0',
     '根部由粗渐细，肉质致密。',
-    '洗净去须，选粗细接近的一段。',
+    '洗净去须，去掉叶丛，粗端向左放稳。',
     'moon roll round fan shred sheet diamond chunk half quarter',
   ),
   item(
@@ -317,7 +329,7 @@ foods.push(
     'b79369',
     'fffbe5',
     '外皮粗糙，切面细白且有黏液。',
-    '戴合适的手套去皮，擦干后放稳。',
+    '洗净擦干后放稳。这里保留外皮示范，削皮时可戴合适的手套。',
     'roll bias round chunk moon dice trim',
   ),
   item(
@@ -343,7 +355,7 @@ foods.push(
     '367334',
     'e2f2b8',
     '深绿表皮包着浅色果肉，中间是三瓣籽区。',
-    '搓洗外皮，去两端，带皮切更爽脆。',
+    '搓洗外皮，擦干放稳。取较直的一根，按需修去两端。',
     'bias roll diamond shred moon round stick chunk trim half quarter accordion linked',
   ),
   item(
@@ -499,7 +511,7 @@ foods.push(
     '5e992e',
     'bfda7b',
     '豆荚细长，侧面带有纵棱。',
-    '掐去两头、撕去老筋，烹调时充分煮熟。',
+    '洗净，按需去两头和老筋，烹调时充分煮熟。',
     'chunk biasChunk bias trim',
   ),
   item(
@@ -567,7 +579,7 @@ foods.push(
     'e8a535',
     'ffb626',
     '纵向筋纹让外缘起伏，中心瓜瓤已去除。',
-    '使用已分切的小块，去籽去瓤。瓜皮太硬时请勿强压。',
+    '取一瓣已去籽去瓤的南瓜，选择能放稳的平面。瓜皮太硬时请勿强压。',
     'chunk thin dice',
   ),
   item(

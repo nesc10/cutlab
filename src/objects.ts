@@ -339,6 +339,19 @@ export function foodMaterial(f: Food, skin: boolean) {
       }
       ${['bok', 'napa', 'napaHead', 'napaHalf', 'spinach'].includes(id) ? leafPattern(id) : ''}
       ${id === 'shanghai' ? 'diffuseColor.rgb=mix(vec3(.52,.74,.29),diffuseColor.rgb,smoothstep(.28,.63,along));diffuseColor.rgb*=.8+.32*noise2(vec2(p.x*.087,ang*39.));' : ''}
+      ${id === 'daikon' ? 'diffuseColor.rgb=mix(vec3(.56,.69,.266),diffuseColor.rgb,smoothstep(.015,.31,along+.043*line));' : ''}
+      ${id === 'celery' ? 'diffuseColor.rgb*=.79+.17*sin(p.z*1.68)+.24*line;' : ''}
+      ${id === 'bean' || id === 'longbean' ? 'diffuseColor.rgb*=.86+.21*line-.25*smoothstep(.89,.97,abs(sin(ang)));' : ''}
+      ${id === 'ginger' ? 'diffuseColor.rgb*=.76+.28*fleck+.18*sin(along*76.+sin(ang)*2.);' : ''}
+      ${
+        id === 'shiitake'
+          ? `
+        float rays=atan(p.x,p.z);
+        float gill=1.-smoothstep(-1.2,.64,p.y);
+        diffuseColor.rgb*=.65+.51*noise2(p.xz*.16)+.11*fleck;
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.76,.62,.4)*(.81+.19*sin(rays*97.)),gill);`
+          : ''
+      }
       ${id === 'onion' ? 'diffuseColor.rgb*=.78+.32*noise2(vec2(p.x*.031,ang*36.))+.16*sin(ang*15.);diffuseColor.rgb=mix(vec3(.78,.51,.52),diffuseColor.rgb,smoothstep(.02,.15,along));' : ''}
       ${id === 'tomato' ? 'diffuseColor.rgb=mix(vec3(.62,.37,.07),diffuseColor.rgb,smoothstep(.002,.018,along+.004*sin(ang*5.)));' : ''}
       ${['cucumber', 'zucchini'].includes(id) ? 'diffuseColor.rgb*=.67+.43*noise2(vec2(p.x*.035,ang*16.))+.24*smoothstep(.66,.91,fleck)+.12*sin(ang*13.);' : ''}
@@ -368,6 +381,22 @@ export function foodMaterial(f: Food, skin: boolean) {
        if(along<.078) diffuseColor.rgb=vec3(.61,.423,.223);
        ${skin ? '' : 'diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.935,.43),.23);diffuseColor.rgb*=.75+.24*smoothstep(.1,.29,fract(rad*4.));'}
      `
+         : ''
+     }
+     ${
+       id === 'pumpkin'
+         ? `
+       float outer=length(vec2(32.-p.y,p.z))-1.5*cos(9.*atan(p.z,32.-p.y)+1.4*along);
+       vec3 peel=mix(vec3(.033,.105,.012),vec3(.213,.295,.032),noise2(p.xz*.31));
+       diffuseColor.rgb=mix(vec3(.98,.435,.036)*(.93+fleck*.095),peel,smoothstep(43.,44.5,outer));`
+         : ''
+     }
+     ${
+       id === 'eggplant' && !skin
+         ? `
+       float rows = 1.-smoothstep(.08,.26,abs(rad-.47));
+       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.62,.45,.23),rows*smoothstep(.65,.83,noise2(vec2(p.x, p.z+p.y)*.65)));
+       `
          : ''
      }
      ${

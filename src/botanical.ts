@@ -180,6 +180,36 @@ export function shanghaiBokChoy(api: ManifoldToplevel, f: Food) {
   return result
 }
 
+// Concave end faces need paired caps so the triangulation follows the groove.
+export function curvedSection(api: ManifoldToplevel, f: Food) {
+  const celery = f.id === 'celery'
+  const stock = sweep(
+    api,
+    23,
+    48,
+    (i, a) => {
+      const t = i / 22,
+        x = f.length * (t - 0.5)
+      const w = Math.sin(a),
+        v = Math.cos(a)
+      if (celery) {
+        const width = f.diameter * 0.5 * (1.2 - 0.48 * t)
+        const rib = 0.34 * Math.cos(w * 19.6 + 0.33 * t)
+        return [x, width * (0.61 * w * w + 0.26 * v) + rib, width * w + 1.1 * Math.sin(5 * t)]
+      }
+      const theta = 0.77 * w
+      const radius =
+        33.5 - 12.6 * Math.sign(v) * Math.abs(v) ** 0.16 + 1.5 * Math.cos(9 * theta + 1.4 * t)
+      return [x, 32 - radius * Math.cos(theta), radius * Math.sin(theta)]
+    },
+    false,
+    true,
+  )
+  const result = stock.asOriginal()
+  stock.delete()
+  return result
+}
+
 // The white sheath branches into three tapering hollow leaves.
 export function greenOnion(api: ManifoldToplevel, f: Food) {
   const large = f.id === 'leek'

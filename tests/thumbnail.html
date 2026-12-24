@@ -35,9 +35,30 @@
         else group.rotation.z = f.id === 'carrot' ? -0.68 : 0.48
         if (f.meat || ['napa', 'napaHalf', 'bok', 'spinach'].includes(f.id)) group.rotation.x = 0.83
         if (f.id === 'napaHead') group.rotation.z = 1.24
+        if (f.id === 'winter') group.rotation.set(0.88, 0, 0)
+        if (f.id === 'leek' || f.id === 'scallion') group.rotation.set(0.76, 0, 0.68)
+        if (f.id === 'bell' || f.id === 'pepper') group.rotation.z = -1.27
         if (['lotus', 'pepper', 'bell'].includes(f.id)) group.rotation.y = 0.55
-        const side = Math.max(f.length * 0.94, f.diameter * 1.17)
-        camera.zoom = 2 / side
+        // Fit the projected silhouette, including any stem and root tips.
+        group.updateMatrixWorld(true)
+        camera.updateMatrixWorld()
+        const box = new T.Box3()
+        const point = new T.Vector3()
+        group.traverse((part) => {
+          if (!part.isMesh) return
+          const transform = camera.matrixWorldInverse.clone().multiply(part.matrixWorld)
+          const v = part.geometry.attributes.position
+          for (let i = 0; i < v.count; i++) {
+            box.expandByPoint(point.fromBufferAttribute(v, i).applyMatrix4(transform))
+          }
+        })
+        const size = box.getSize(new T.Vector3())
+        const centre = box.getCenter(new T.Vector3())
+        const half = Math.max(size.x, size.y) * 0.55
+        camera.left = centre.x - half
+        camera.right = centre.x + half
+        camera.top = centre.y + half
+        camera.bottom = centre.y - half
         camera.updateProjectionMatrix()
         renderer.render(scene, camera)
         photos[f.id] = renderer.domElement.toDataURL('image/webp', 0.95).split(',')[1]
