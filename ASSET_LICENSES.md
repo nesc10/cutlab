@@ -1,6 +1,8 @@
 # Assets and licenses
 
-All food solids, cut surfaces, board and cleaver geometry, shader code, procedural textures and the brand mark are authored here. The catalog thumbnails in public/produce are rendered locally from those same solids by tests/thumbnail.html. No external models, fonts, recordings, source photography, illustrations, stock textures or music are used. Browser evidence and the silent MP4 depict this app.
+All food solids, cut surfaces, board and cleaver geometry, shader code, procedural textures and the brand mark are authored here. The catalog thumbnails in public/produce are rendered locally from those same solids by tests/thumbnail.html. No external models, fonts, recordings, photographs, illustrations, stock textures or music ship in the web client. Browser evidence and the silent MP4 depict this app.
+
+The [reference index](reference/README.md) lists attribution, source links and per-image license terms for 38 unmodified Wikimedia Commons previews of 33 vegetables. The reference directory is included only in the source tree. The models use measurements chosen for teaching and code-authored profiles. No photo is used in a mesh or a material.
 
 Runtime notices are reproduced in [public/THIRD_PARTY_LICENSES.txt](public/THIRD_PARTY_LICENSES.txt), also copied into the static build. Versions are pinned by package-lock.json.
 
