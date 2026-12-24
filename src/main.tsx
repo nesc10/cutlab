@@ -36,7 +36,6 @@ import {
   Undo2,
   Redo2,
   Move3d,
-  Utensils,
   Clapperboard,
   BookOpenCheck,
   Scale3d,
@@ -44,7 +43,7 @@ import {
   ChartNoAxesColumnIncreasing,
 } from 'lucide-react'
 import { foods, type Food } from './produce.ts'
-import { methods, dishes, safety, safetyLink } from './catalog.ts'
+import { methods, safety, safetyLink } from './catalog.ts'
 import { cameras, guides as defaults, type CameraName, type Inspect } from './settings.ts'
 import { sample } from './timeline.ts'
 import type { Manual } from './engine.ts'
@@ -354,7 +353,7 @@ function App() {
         {food.prep}
       </p>
       <h4>示例尺寸</h4>
-      <p>{current.size}。根据食材粗细和菜肴调整。</p>
+      <p>{current.size}。可按食材粗细调整。</p>
       {['accordion', 'linked'].includes(cut) && (
         <p>为看清限深刀口，模型用 0.55 mm 宽的窄槽示意刀缝，并单列这部分体积。实际操作不用挖槽。</p>
       )}
@@ -574,7 +573,7 @@ function App() {
           <p>{current.goal}</p>
         </div>
         <div className="tabs">
-          {['刀法步骤', '要点提示', '适用菜肴'].map((t) => (
+          {['刀法步骤', '要点提示'].map((t) => (
             <button className={tab === t ? 'active' : ''} key={t} onClick={() => page(t)}>
               {t}
             </button>
@@ -642,42 +641,23 @@ function App() {
               <ChevronRight />
             </button>
           </>
-        ) : tab === '要点提示' ? (
-          info
         ) : (
-          <div className="notes dishes">
-            <h4>
-              {food.name} · {current.name}
-            </h4>
-            {dishes(food, cut).map((d) => (
-              <p key={d}>
-                <Utensils />
-                {d}
-              </p>
-            ))}
-            <h4>选用理由</h4>
-            <p>
-              {current.goal}
-              {current.size}，可根据菜肴调整。
-            </p>
-          </div>
+          info
         )}
       </div>
     </>
   )
   const options = dialog === '最近查看' ? recent : bookmarks
+  const terms = keyword.trim().toLowerCase().split(/\s+/)
   const matches = (
     dialog === '我的收藏' || dialog === '最近查看'
       ? options.map((k) => lessons.find((item) => item.key === k)!).filter(Boolean)
       : lessons
-  ).filter(
-    ({ f, c }) =>
-      (dialog !== '可用刀法' || food === f) &&
-      [f.name, f.en, methods[c].name, methods[c].alias, ...dishes(f, c)]
-        .join(' ')
-        .toLowerCase()
-        .includes(keyword.trim().toLowerCase()),
-  )
+  ).filter(({ f, c }) => {
+    if (dialog === '可用刀法' && food !== f) return false
+    const text = [f.name, f.en, methods[c].name, methods[c].alias].join(' ').toLowerCase()
+    return terms.every((term) => text.includes(term))
+  })
   return (
     <div
       className={'app ' + (immersive ? 'immersive' : '')}
@@ -700,7 +680,7 @@ function App() {
             <path d="M25 14 31 12Q36 25 17 31Z" fill="#b5d579" />
             <path d="m18 14-4-6m6 5 3-6" stroke="white" strokeWidth="2.7" strokeLinecap="round" />
           </svg>
-          切什么 <span>CutLab</span>
+          Cutlab
         </button>
         <nav>
           <button
@@ -1041,7 +1021,7 @@ function App() {
               <label className="search">
                 <Search />
                 <input
-                  placeholder="搜索刀法、别名、食材或菜肴"
+                  placeholder="搜索刀法、别名或食材"
                   value={keyword}
                   onChange={(e) => lookup(e.target.value)}
                 />
@@ -1053,7 +1033,9 @@ function App() {
                     <span>
                       {f.name} · {methods[c].name}
                       {completed.includes(k) && <span className="done">已学</span>}
-                      <small>{dishes(f, c).join(' / ')}</small>
+                      <small>
+                        {methods[c].level} · {methods[c].size}
+                      </small>
                     </span>
                     <ChevronRight />
                   </button>

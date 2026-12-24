@@ -10,7 +10,6 @@ export type Food = {
   skin: string
   flesh: string
   prep: string
-  dishes: string[]
   cuts: string[]
   structure: string
 }
@@ -26,7 +25,6 @@ export const foods: Food[] = [
     flesh: '#ff963c',
     structure: '细端渐尖，中心有较浅的芯。',
     prep: '刷洗擦干，按需削皮，切去两端。',
-    dishes: ['胡萝卜炖牛腩', '胡萝卜炒肉片', '胡萝卜炒饭'],
     cuts: [
       'roll',
       'round',
@@ -57,7 +55,6 @@ export const foods: Food[] = [
     flesh: '#ffe6a2',
     structure: '外形不规则，边缘自然带弧度。',
     prep: '选结实的小土豆，洗净擦干，按需削皮。大个先分半。',
-    dishes: ['土豆炖牛腩', '香煎土豆片', '土豆焖饭'],
     cuts: [
       'roll',
       'dice',
@@ -83,7 +80,6 @@ export const foods: Food[] = [
     flesh: '#fff1d1',
     structure: '纵向气孔贯穿藕节，横切能保留孔环。',
     prep: '去节，洗净孔中泥沙，擦干表面。',
-    dishes: ['莲藕排骨汤', '清炒藕片', '酸辣藕丁'],
     cuts: ['round', 'roll', 'dice', 'moon', 'fan', 'chunk', 'half'],
   },
 ]
@@ -242,7 +238,6 @@ function item(
   flesh: string,
   structure: string,
   prep: string,
-  dishes: string,
   cuts: string,
 ): Food {
   return {
@@ -256,7 +251,6 @@ function item(
     flesh: '#' + flesh,
     structure,
     prep,
-    dishes: dishes.split(' '),
     cuts: cuts.split(' '),
   }
 }
@@ -277,7 +271,6 @@ foods.push(
     'fffef0',
     '根部由粗渐细，肉质致密。',
     '洗净去须，选粗细接近的一段。',
-    '萝卜炖羊肉 萝卜片汤 凉拌萝卜丝',
     'moon roll round fan shred sheet diamond chunk half quarter',
   ),
   item(
@@ -291,7 +284,6 @@ foods.push(
     'fffbe5',
     '外皮粗糙，切面细白且有黏液。',
     '戴合适的手套去皮，擦干后放稳。',
-    '山药炖排骨 清炒山药片 山药丁炒虾仁',
     'roll bias round chunk moon dice trim',
   ),
   item(
@@ -305,7 +297,6 @@ foods.push(
     'ffaa43',
     '长椭圆块根，中间粗，两端细。',
     '刷净泥沙去须，擦干防滑。',
-    '烤红薯角 香煎红薯片 红薯焖饭',
     'wedge dice stick round roll moon half quarter',
   ),
   item(
@@ -319,7 +310,6 @@ foods.push(
     'e2f2b8',
     '深绿表皮包着浅色果肉，中间是三瓣籽区。',
     '搓洗外皮，去两端，带皮切更爽脆。',
-    '拍黄瓜 黄瓜炒鸡蛋 凉拌黄瓜丝',
     'bias roll diamond shred moon round stick chunk trim half quarter accordion linked',
   ),
   item(
@@ -333,7 +323,6 @@ foods.push(
     'f5efcf',
     '外皮有韧性，内瓤较松软。',
     '去蒂洗净，保留紫皮。',
-    '红烧茄子 香煎茄片 鱼香茄条',
     'roll stick moon bias chunk round half quarter',
   ),
   item(
@@ -347,7 +336,6 @@ foods.push(
     'f1f3c2',
     '瓜肉紧实，中心有较软的籽瓤。',
     '洗净去蒂，选籽嫩的小瓜。',
-    '烤西葫芦 西葫芦炒蛋 三色蔬菜丁',
     'moon fan round bias dice half quarter',
   ),
   item(
@@ -361,7 +349,6 @@ foods.push(
     'fff2fb',
     '鳞片层层包裹，纹理沿根尖方向延伸。',
     '剥去干皮，修掉根须，辨认根端。',
-    '洋葱炖牛肉 洋葱炒牛肉 洋葱炒饭',
     'grain across wedge half quarter round',
   ),
   item(
@@ -375,7 +362,6 @@ foods.push(
     'fa7656',
     '薄皮包住柔软的籽室和果肉。',
     '洗净去蒂，选结实果实，用锋利的刀轻切。',
-    '番茄炒蛋 番茄沙拉 番茄拌饭',
     'wedge round half quarter',
   ),
   item(
@@ -389,7 +375,6 @@ foods.push(
     'bbd978',
     '椒壁包围空腔，内侧有残留的纵向筋。',
     '先去蒂去籽，切去突出的白筋。示范从净椒开始。',
-    '酿青椒 青椒圈炒蛋 青椒肉丝',
     'pepper rings half quarter',
   ),
   item(
@@ -403,7 +388,6 @@ foods.push(
     'ff9671',
     '较厚的分瓣椒壁围成空腔。',
     '去蒂去籽，修净白筋，先洗净擦干。',
-    '烤彩椒 彩椒圈沙拉 彩椒炒鸡丝',
     'rings pepper half quarter',
   ),
   item(
@@ -417,7 +401,6 @@ foods.push(
     'b7de8b',
     '削去硬皮后，嫩茎略带锥度。',
     '去叶去老皮，切掉粗纤维。',
-    '莴笋烧肉 莴笋炒肉片 凉拌莴笋丝',
     'diamond shred roll bias stick dice sheet',
   ),
   item(
@@ -431,7 +414,6 @@ foods.push(
     'fff7da',
     '膨大的嫩茎向尖端收细。',
     '剥掉外鞘，削去老根。',
-    '油焖茭白 茭白肉片 茭白肉丝',
     'roll bias diamond shred stick chunk',
   ),
   item(
@@ -445,7 +427,6 @@ foods.push(
     'fff8ea',
     '菌柄厚实，顶端菌盖较深。',
     '清理根部，擦净菌柄。',
-    '红烧杏鲍菇 香煎杏鲍菇 杏鲍菇炒肉丁',
     'round diamond dice stick bias chunk half',
   ),
   item(
@@ -459,7 +440,6 @@ foods.push(
     'f4f2d6',
     '葱白层叠，中部有管腔。',
     '去根剥掉老叶，洗净葱白。',
-    '葱烧豆腐 葱爆羊肉 葱花饼',
     'biasChunk chunk bias rings scallion',
   ),
   item(
@@ -473,7 +453,6 @@ foods.push(
     'd6e49e',
     '葱叶是细长的空心管。',
     '去根洗净，取葱绿一段。',
-    '葱油拌面 葱油鸡 葱花炒蛋',
     'scallion chunk biasChunk',
   ),
   item(
@@ -487,7 +466,6 @@ foods.push(
     'bfda7b',
     '豆荚细长，侧面带有纵棱。',
     '掐去两头、撕去老筋，烹调时充分煮熟。',
-    '干煸四季豆 斜炒四季豆 四季豆炒饭',
     'chunk biasChunk bias trim',
   ),
   item(
@@ -501,7 +479,6 @@ foods.push(
     'ccd889',
     '长而略弯，豆粒处间隔鼓起。',
     '去老筋，取一段洗净，烹调时充分煮熟。',
-    '豆角焖面 豆角炒肉 豆角炒蛋',
     'chunk biasChunk trim',
   ),
   item(
@@ -515,7 +492,6 @@ foods.push(
     'fff7d9',
     '单瓣蒜一侧扁平，尖端较窄。',
     '去干皮和根盘，平面贴板。',
-    '蒜子烧鸡 蒜片炒肉 蒜香炒饭',
     'thin half',
   ),
   item(
@@ -529,7 +505,6 @@ foods.push(
     'fcdc7b',
     '选一段较直的姜块，长向纤维明显。',
     '掰下平直的一节，刷洗缝隙。',
-    '姜母鸭 姜片蒸鱼 姜丝炒肉',
     'thin shred sheet',
   ),
 )
@@ -546,7 +521,6 @@ foods.push(
     'f1fae5',
     '去皮去瓤后留下弯曲的厚实瓜肉。',
     '先分成可放稳的小块，削去厚皮，挖净瓜瓤。',
-    '冬瓜排骨汤 冬瓜虾皮汤 冬瓜粒汤',
     'chunk thin dice',
   ),
   item(
@@ -560,7 +534,6 @@ foods.push(
     'ffb626',
     '纵向筋纹让外缘起伏，中心瓜瓤已去除。',
     '使用已分切的小块，去籽去瓤。瓜皮太硬时请勿强压。',
-    '清蒸南瓜 南瓜薄片 南瓜焖饭',
     'chunk thin dice',
   ),
   item(
@@ -574,7 +547,6 @@ foods.push(
     'd5e8a3',
     '白色叶柄比绿叶厚，中心嫩叶较小。',
     '掰开逐叶冲洗，按根部方向对齐。',
-    '清炒小白菜 小白菜豆腐汤 小白菜炒饭',
     'leaf chunk',
   ),
   item(
@@ -588,7 +560,6 @@ foods.push(
     'c2db8d',
     '绿色叶柄宽厚，接近根部时聚拢。',
     '剥去老叶，洗净根部泥沙，取小棵示范。',
-    '香菇上海青 蒜蓉上海青 青菜饭',
     'leaf half chunk',
   ),
   item(
@@ -602,7 +573,6 @@ foods.push(
     'f7f5d0',
     '宽白菜帮厚实，叶缘薄而起伏。',
     '取几片叶子洗净，摊平对齐菜帮。',
-    '醋溜白菜 白菜豆腐汤 白菜炒肉',
     'leaf chunk',
   ),
   item(
@@ -616,7 +586,6 @@ foods.push(
     'ecf3c4',
     '叶片沿菜心层层卷合。',
     '选小棵，去外层老叶，根端朝左放稳。',
-    '烤包菜 手撕包菜 包菜炒饭',
     'quarter half wedge',
   ),
   item(
@@ -630,7 +599,6 @@ foods.push(
     'acc66c',
     '细长叶柄连着柔软的薄叶。',
     '去掉老根，洗净叶隙中的细沙，少量理齐。',
-    '清炒菠菜 菠菜蛋花汤 菠菜炒饭',
     'leaf chunk',
   ),
   item(
@@ -644,7 +612,6 @@ foods.push(
     'd3eaa7',
     '纵向纤维明显，叶柄内侧有凹槽。',
     '去叶洗净，撕掉过粗的老筋。',
-    '芹菜炒肉 芹菜炒香干 芹菜炒饭',
     'biasChunk chunk bias',
   ),
   item(
@@ -658,7 +625,6 @@ foods.push(
     'bfdf8f',
     '粗茎向上分叉，末端聚集着密集花蕾。',
     '取一枝有四个分叉的花球，将粗茎朝左，先找分叉。',
-    '清炒西兰花 西兰花炒虾仁 西兰花炒饭',
     'floret',
   ),
   item(
@@ -672,7 +638,6 @@ foods.push(
     'fff4d5',
     '浅色花球由密集的小枝组成。',
     '去外叶，露出粗茎，取一组花枝。',
-    '干锅花菜 番茄炒花菜 花菜炒饭',
     'floret',
   ),
   item(
@@ -686,7 +651,6 @@ foods.push(
     'eadac1',
     '去柄的菌盖上部隆起，下面较平。',
     '擦净菌盖，去硬蒂，菌褶侧朝下放稳。',
-    '香菇烧鸡 香菇炒青菜 香菇焖饭',
     'thin half quarter',
   ),
 )

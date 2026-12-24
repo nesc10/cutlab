@@ -165,7 +165,7 @@ export function cleaver() {
     }
     g.fillStyle = '#676f72'
     g.font = 'bold 21px Georgia'
-    g.fillText('CutLab', 570, 87)
+    g.fillText('Cutlab', 570, 87)
     g.fillStyle = '#e8eeed'
     g.fillRect(0, 354, 768, 30)
     g.fillStyle = '#a6afb1'

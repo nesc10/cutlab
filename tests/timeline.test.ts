@@ -3,19 +3,19 @@ import assert from 'node:assert/strict'
 import Module from 'manifold-3d'
 import { buildLesson } from '../src/engine.ts'
 import { foods } from '../src/produce.ts'
-import { methods, dishes } from '../src/catalog.ts'
+import { methods } from '../src/catalog.ts'
 import { sample, stops, jump, lessonSteps, separations } from '../src/timeline.ts'
 
 const api = await Module()
 api.setup()
-test('lesson index links ingredients to named methods, dishes and references', () => {
+test('lesson index links ingredients to named methods, teaching sizes and references', () => {
   const keys = new Set<string>()
   for (const f of foods) {
     assert.ok(f.prep && f.structure && f.en && f.name)
     assert.equal(new Set(f.cuts).size, f.cuts.length)
     for (const c of f.cuts) {
       keys.add(c)
-      assert.ok(dishes(f, c).every((d) => d.length > 0))
+      assert.ok(methods[c].size && methods[c].level)
       assert.equal(new URL(methods[c].source).protocol, 'https:')
     }
   }

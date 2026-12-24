@@ -67,6 +67,8 @@ for (const engine of [chromium, webkit, firefox]) {
   try {
     await page.goto(base)
     await ready()
+    assert.equal(await page.title(), 'Cutlab')
+    assert.equal(await page.locator('.brand').innerText(), 'Cutlab')
     const render = (await page.locator('canvas').count()) ? 'webgl' : 'text fallback'
     console.log(name, browser.version(), render)
     if (name !== 'chromium') {
@@ -196,12 +198,15 @@ for (const engine of [chromium, webkit, firefox]) {
     assert.ok(await page.locator('.matches button').count())
     await click('关闭')
     await click('刀法图鉴')
-    await page.locator('dialog input').fill('咖喱土豆')
-    await page.locator('.matches button').first().click()
+    await page.locator('dialog input').fill('土豆 滚刀')
+    await page.locator('.matches button').click()
     await ready()
     assert.equal(await page.locator('h1').innerText(), '滚刀块')
-    await click('适用菜肴')
-    assert.match(await page.locator('.dishes').innerText(), /咖喱/)
+    assert.deepEqual(await page.locator('.tabs button').allTextContents(), ['刀法步骤', '要点提示'])
+    await page.locator('.cut-section .link').click()
+    assert.match(await page.locator('.matches').innerText(), /mm/)
+    assert.doesNotMatch(await page.locator('.matches').innerText(), /咖喱|牛腩|烧鸡/)
+    await click('关闭')
     await seek(9.1)
     await shot('potato-roll', true)
     await click('播放')
