@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { deg, type Food } from './produce.ts'
-import type { Lesson, Piece } from './engine.ts'
+import { intro as prepTime, type Lesson, type Piece } from './engine.ts'
 import { sample, smooth, separations } from './timeline.ts'
 import { add, board, cleaver, foodMaterial, geometry, softShadow, stalk } from './objects.ts'
 
@@ -305,7 +305,12 @@ export function createViewer(container: HTMLElement) {
     const display = inspect === 'live',
       single = inspect === 'single',
       compare = inspect === 'compare'
-    const ready = !!s && !finish
+    // Keep the raw ingredient unobstructed before the first preparation cut.
+    const entry =
+      !preview && time < prepTime && ['pepper', 'bell', 'winter', 'leek', 'scallion'].includes(f.id)
+        ? smooth((time - prepTime + 0.82) / 0.82)
+        : 1
+    const ready = !!s && !finish && entry > 0
     const rr = roll * deg
     for (const o of meshes) if (o) o.visible = false
     for (const o of shadows) if (o) o.visible = false
@@ -314,7 +319,7 @@ export function createViewer(container: HTMLElement) {
     controls.maxPolarAngle = single ? Math.PI : Math.PI * 0.497
     blade.visible = display && g.刀具 && ready
     guidance.visible = display && ready
-    const intro = time < 2.4 && s?.angle === 90 && strokes.some((c) => c.angle === 45)
+    const intro = time < prepTime && s?.angle === 90 && strokes.some((c) => c.angle === 45)
     const move = smooth(t / 0.25)
     const angle = (intro ? 45 : (s?.angle ?? 90)) * deg
     const at = intro ? f.length * 0.32 : (s?.at ?? 0)
@@ -365,6 +370,7 @@ export function createViewer(container: HTMLElement) {
         ),
       )
     blade.position.y = height * (1 - state.down) + (s?.clearance ?? 0) * state.down + 0.05
+    blade.position.y += (1 - entry) * 280
     const turn = (s?.roll ?? 0) - (prior?.roll ?? 0)
     rollGroup.visible = display && g.滚动箭头 && !!turn && t < 0.34
     rollGroup.position.set(point.x - 14, f.diameter / 2, 0)

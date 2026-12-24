@@ -327,7 +327,13 @@ for (const engine of [chromium, webkit, firefox]) {
         const steps = await page.locator('.steps').innerText()
         if (name === '冬瓜') assert.match(steps, /瓜片对半分[\s\S]*切去籽瓤[\s\S]*分次去皮/)
         if (name.endsWith('葱')) assert.match(steps, /切去根须[\s\S]*葱绿[\s\S]*葱白/)
-        if (i === 0) await shot('whole-' + name, true)
+        if (i === 0) {
+          const overlay = page.locator('.annotation:not(.grain)')
+          assert.equal(await overlay.isVisible(), false)
+          await shot('whole-' + name, true)
+          await seek(2.7)
+          assert.equal(await overlay.isVisible(), true)
+        }
         await seek(500)
         assert.match(await page.locator('.step.now').innerText(), /查看成品/)
         if (name === '青椒' && i === 2) await shot('pepper-halves', true)
