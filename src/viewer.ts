@@ -324,7 +324,9 @@ export function createViewer(container: HTMLElement) {
     const move = smooth(t / 0.25)
     const angle = (s?.angle ?? 90) * deg
     const at = s?.at ?? 0
-    const thin = ['napa', 'bok', 'spinach', 'napaHalf'].includes(f.id)
+    const thin = ['napa', 'bok', 'spinach', 'napaHalf', 'shanghaiLeaf', 'cabbageLeaf'].includes(
+      f.id,
+    )
     const gourd = f.id.startsWith('winter') || f.id.startsWith('pumpkin')
     const height = gourd
       ? Math.max(

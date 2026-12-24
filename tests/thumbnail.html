@@ -34,12 +34,15 @@
           group.rotation.z = f.id === 'eggplant' ? 0.97 : 1.37
         else group.rotation.z = f.id === 'carrot' ? -0.68 : 0.48
         if (f.meat || ['napa', 'napaHalf', 'bok', 'spinach'].includes(f.id)) group.rotation.x = 0.83
+        if (f.halfOf) group.rotation.set(-1.05,0.2,0.4)
+        if (f.id.endsWith('Panel') || f.id.endsWith('Leaf')) group.rotation.set(.83,0,.24)
+        if (f.id === 'shiitakeWhole') group.rotation.set(-1.19,0,.2)
         if (f.id === 'napaHead') group.rotation.z = 1.24
         if (f.id.startsWith('winter')) group.rotation.set(0.88, 0, 0)
         if (f.id === 'winterWhole') group.rotation.set(0.38, 1.18, 0)
         if (f.id.startsWith('pumpkin')) group.rotation.set(0.32, -0.2, 0.12)
         if (f.id === 'pumpkinWhole') group.rotation.set(0.11, 0, 0)
-        if (f.id === 'leek' || f.id === 'scallion') group.rotation.set(0.76, 0, 0.68)
+        if (f.id.startsWith('leek') || f.id.startsWith('scallion')) group.rotation.set(0.76, 0, 0.68)
         if (f.id === 'bell' || f.id === 'pepper') group.rotation.z = -1.27
         if (['lotus', 'pepper', 'bell'].includes(f.id)) group.rotation.y = 0.55
         // Fit the projected silhouette, including any stem and root tips.

@@ -117,7 +117,7 @@ export function flatLeaf(api: ManifoldToplevel, f: Food) {
         v = Math.cos(a)
       const blade = ease((t - (spinach ? 0.32 : 0.17)) / (spinach ? 0.28 : 0.38))
       const tip = Math.sqrt(1 - 0.996 * Math.max(0, (t - 0.68) / 0.32) ** 2)
-      const base = spinach ? 0.073 : napa ? 0.44 : 0.32
+      const base = spinach ? 0.073 : napa ? 0.44 : f.id === 'cabbageLeaf' ? 0.53 : 0.32
       const width = f.diameter * 0.5 * (base + (1 - base) * blade) * tip
       const edge = blade * Math.abs(w) ** 2
       const ripple = Math.sin(t * 63 + 5 * w) + 0.58 * Math.cos(t * 131 - 3 * w)

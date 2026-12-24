@@ -45,7 +45,7 @@ for (const food of foods)
         assert.equal(pieces[0].genus, -1)
         assert.equal(pieces[0].box.min[0], -food.length / 2)
         assert.equal(pieces[0].box.max[0], food.length / 2)
-        if (cut === 'rings' || cut === 'pepper') {
+        if (cut === 'rings' || cut === 'pepper' || cut === 'pepperDice') {
           const [cap, base] = strokes
           assert.equal(cap.angle, 90)
           assert.ok(cap.at < 0 && base.at > 0)
@@ -66,7 +66,8 @@ for (const food of foods)
               strokes.slice(2, 4).map((s) => s.roll),
               [45, 135],
             )
-            assert.ok(strokes.slice(4).every((s) => s.angle === 0 && s.pitch === 5))
+            if (cut === 'pepperDice') assert.ok(strokes.slice(4).every((s) => s.pitch === 10))
+            else assert.ok(strokes.slice(4).every((s) => s.angle === 0 && s.pitch === 5))
             assert.ok(results.every((id) => pieces[id].box.max[1] < 0))
           }
         } else assert.equal(results.length, cut === 'half' ? 2 : 4)

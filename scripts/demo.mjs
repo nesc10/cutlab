@@ -50,7 +50,7 @@ try {
     ['大白菜·整颗', '对半切', 4],
     ['牛外脊', '横切肉条', 6],
   ]) {
-    await p.locator('.food').filter({ hasText: f }).click()
+    await p.locator('.food').filter({ hasText: f }).first().click()
     await p.locator('.chips button').filter({ hasText: method }).first().click()
     await p.waitForFunction(
       () => document.querySelector('.track input').max > 0 && !document.querySelector('.loading'),

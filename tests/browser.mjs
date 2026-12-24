@@ -101,7 +101,7 @@ for (const engine of [chromium, webkit, firefox]) {
       await btn('下一刀').press('Enter')
       assert.equal(await at(), 5.4)
       await shot(name)
-      await activate(page.locator('.food').nth(2))
+      await activate(page.locator('.food').filter({ hasText: '莲藕·整节' }))
       await ready()
       assert.equal(await page.locator('h1').innerText(), '圆片')
       assert.deepEqual(errors, [])
@@ -117,7 +117,7 @@ for (const engine of [chromium, webkit, firefox]) {
       await shot('viewport-' + width + 'x' + height)
       if (width === 390) {
         await page.locator('.mobile-select button').first().click()
-        await page.locator('dialog .food').nth(1).click()
+        await page.locator('dialog .food').filter({ hasText: '土豆·整个' }).click()
         await ready()
         assert.match(await page.locator('.mobile-select').innerText(), /土豆/)
         await page.locator('.mobile-select button').last().click()
@@ -258,7 +258,7 @@ for (const engine of [chromium, webkit, firefox]) {
     await seek(500)
     await shot('potato-dice', true)
     await click('播放')
-    await page.locator('.food').nth(2).click()
+    await page.locator('.food').filter({ hasText: '莲藕·整节' }).click()
     await ready()
     assert.equal(await at(), 0)
     await seek(500)
@@ -390,6 +390,11 @@ for (const engine of [chromium, webkit, firefox]) {
         }
       }
     }
+    await ingredient('小葱·整株')
+    await steps.last().hover()
+    await page.locator('.steps').screenshot({ path: dir + '/scallion-hover.png' })
+    await steps.nth(1).click()
+    await page.locator('.steps').screenshot({ path: dir + '/scallion-current.png' })
     await ingredient('杏鲍菇')
     assert.equal(await page.locator('h1').innerText(), '纵切长片')
     await shot('king')

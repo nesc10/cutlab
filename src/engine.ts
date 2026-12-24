@@ -281,6 +281,31 @@ export function buildLesson(
       else along(at, rotation, label, tip, 'both', step)
     }
   }
+  function cutPanel() {
+    const dice = cut === 'pepperDice'
+    const pitch = dice ? 10 : 5
+    for (let at = 20; at >= -20; at -= pitch)
+      along(
+        at,
+        0,
+        dice ? '纵切宽条' : '外皮朝下纵切丝',
+        '外皮朝下，沿长边每隔 ' + pitch + ' mm 切一刀。弧面两侧会留下较窄的条。',
+        'both',
+        pitch,
+      )
+    if (dice) {
+      const centre = f.id.endsWith('Panel') ? 0 : 9
+      for (let x = centre + 20; x >= centre - 20; x -= 10)
+        cross(
+          x,
+          90,
+          '横切椒丁',
+          '把椒条排齐，垂直长边每隔 10 mm 横切，保留椒肉原来的厚度。',
+          'both',
+          10,
+        )
+    }
+  }
   try {
     if (manual) {
       for (const m of manual) {
@@ -360,15 +385,15 @@ export function buildLesson(
             )
         }
       }
-    } else if (f.id === 'scallion' || f.id === 'leek') {
-      const root = -L + 18
-      cross(root, 90, '切去根须', '贴近根盘切去根须，尽量保留白色叶鞘。', 'plus')
+    } else if (f.id.startsWith('scallion') || f.id.startsWith('leek')) {
+      const root = f.section ? -L : -L + 18
+      if (!f.section) cross(root, 90, '切去根须', '贴近根盘切去根须，尽量保留白色叶鞘。', 'plus')
       const angle = cut === 'biasChunk' || cut === 'bias' ? 52 : 90
       const step =
         cut === 'scallion' ? 3 : cut === 'rings' || cut === 'bias' ? 6 : cut === 'chunk' ? 32 : 26
       const branch = f.id === 'leek' ? 24 : -36
       for (let at = L - step; at > root + (angle === 90 ? 1 : R); at -= step) {
-        const leafy = at > branch
+        const leafy = f.section ? f.id.endsWith('Green') : at > branch
         const title = angle === 52 ? '斜切' : cut === 'scallion' ? '细切' : '横切'
         cross(
           at,
@@ -591,17 +616,56 @@ export function buildLesson(
             '把半筒切面贴板，顺另一道凹槽纵切。取一瓣，外皮朝下放稳。',
             'minus',
           )
-          for (let at = 20; at >= -20; at -= 5)
-            along(
-              at,
-              0,
-              '外皮朝下纵切丝',
-              '沿长边每隔 5 mm 切丝。弧面两侧会留下较窄的条。其余各瓣同法处理。',
-              'both',
-              5,
-            )
+          cutPanel()
         }
       }
+    } else if (f.id === 'pepperPanel' || f.id === 'bellPanel') {
+      cutPanel()
+    } else if (f.halfOf) {
+      if (cut === 'wedge') {
+        along(0, 0, '沿中线纵分', '把纵剖的半份切面朝下，刀刃顺着原来的长轴，经中心线再切开。')
+        along(0, 45, '平分第一瓣', '把第一瓣翻到平面放稳，沿中心分成两块。')
+        along(0, -45, '平分另一瓣', '另一瓣同样处理。半份食材共分成四瓣。')
+      } else if (cut === 'grain') {
+        series(R, 5, 0, '顺根尖连线纵切', '半个洋葱切面朝下，沿根端到尖端的方向每隔 5 mm 纵切。')
+      } else {
+        if (cut === 'fan')
+          along(0, 0, '纵分成两瓣', '半份切面贴板，从长边的中线纵切，得到两条四分之一瓣。')
+        const step = cut === 'across' ? 4 : cut === 'thin' ? 3 : 6
+        series(
+          L,
+          step,
+          -1,
+          cut === 'across'
+            ? '逆纹横切'
+            : cut === 'thin'
+              ? '轻切薄片'
+              : cut === 'fan'
+                ? '横切扇形片'
+                : '横切半圆片',
+          '切面贴板，垂直长轴横切，每刀间隔约 ' + step + ' mm，边缘可略窄。',
+        )
+      }
+    } else if (f.id === 'shiitakeWhole' || f.id === 'shiitake') {
+      if (f.id === 'shiitakeWhole') {
+        along(
+          -3.7,
+          0,
+          '贴盖切下菌柄',
+          '香菇侧放，沿菌盖下缘切去菌柄。嫩柄可另用，硬根去掉。',
+          'plus',
+        )
+        roll = -90
+      }
+      if (cut === 'thin')
+        series(L, 3, -1, '横切菌盖', '菌褶面朝下放稳，沿菌盖一侧每隔 3 mm 平行切片。')
+      else {
+        along(0, roll, '对半切菌盖', '菌褶面朝下，沿菌盖中线下刀。')
+        if (cut === 'quarter')
+          cross(0, 90, '垂直再分', '转动刀向，垂直于上一刀经过中心，切成四块。')
+      }
+    } else if (cut === 'leafShred') {
+      series(L, 3, -1, '横切叶丝', '取一片去硬梗的叶子，展开压平，横着叶脉每隔 3 mm 切出细丝。')
     } else if (cut === 'kingPlank') {
       along(18, 0, '切下外侧一片', '沿菌柄从根端到盖端对刀。观察弧形外片的厚薄。', 'both', 6)
       for (let at = 12; at >= -18; at -= 6)
@@ -614,15 +678,15 @@ export function buildLesson(
           6,
         )
     } else if (cut === 'napaPieces') {
-      along(0, 0, '沿菜帮纵分', '把摘下的单叶放平，从白色菜帮的中线纵切到叶尖。')
+      along(0, 0, '沿叶脉纵分', '把摘下的单叶放平，顺中间的粗叶脉纵切到叶尖。')
       for (let at = L - 30; at > -L; at -= 30) {
         cross(
           at,
           90,
-          at > -15 ? '横切薄叶' : '横切厚帮',
+          at > -15 ? '横切薄叶' : '横切厚梗',
           at > -15
             ? '两半并排放好，从叶尖开始，每隔 30 mm 横切。'
-            : '切到厚实的白色菜帮，保持间距，切好的帮、叶分开放。',
+            : '靠近粗叶脉的一端略厚，保持间距，切好的梗、叶分开放。',
           'both',
           30,
         )

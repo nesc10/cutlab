@@ -99,7 +99,16 @@ function Thumb({ food }: { food: Food }) {
 const modes = ['自动演示', '分步教学', '自由观察'] as const
 type Mode = (typeof modes)[number]
 const foodKeywords = (f: Food) =>
-  [f.name, f.name.replace('·', ''), f.en, f.meat?.aliases, f.category].join(' ').toLowerCase()
+  [
+    f.name,
+    f.name.split('·').reverse().join(''),
+    f.name.replace('·', ''),
+    f.en,
+    f.meat?.aliases,
+    f.category,
+  ]
+    .join(' ')
+    .toLowerCase()
 const categories = ['全部食材', ...new Set(foods.map((f) => f.category))]
 const ingredientName = (f: Food) => f.name.split('·')[0]
 const keyFor = (f: Food, c: string) => f.id + '-' + c
@@ -338,7 +347,15 @@ function App() {
             key={f.id}
             className={'food ' + (f === food ? 'chosen' : '')}
             aria-current={f === food}
-            onClick={() => select(f, f.cuts[0], lab)}
+            onClick={() =>
+              select(
+                f,
+                f !== food && ingredientName(f) === ingredientName(food) && f.cuts.includes(cut)
+                  ? cut
+                  : f.cuts[0],
+                lab,
+              )
+            }
           >
             <Thumb food={f} />
             <span>
@@ -648,7 +665,6 @@ function App() {
           {forms.length > 1 && (
             <div
               className="chips forms"
-              style={{ '--forms': forms.length } as CSSProperties}
               role="group"
               aria-label={ingredientName(food) + '起始形态'}
             >

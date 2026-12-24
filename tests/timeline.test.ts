@@ -143,7 +143,11 @@ test('king oyster has a wide stem, neck, overhanging cap and complete centre pla
 })
 
 test('earlier slices stay separated during a repeated parallel cut', () => {
-  const l = buildLesson(api, foods[2], 'round'),
+  const l = buildLesson(
+      api,
+      foods.find((f) => f.id === 'lotus')!,
+      'round',
+    ),
     gaps = separations(l)
   const id = l.strokes[0].plus[0]
   for (let i = 1; i < gaps.length; i++) {
@@ -170,7 +174,11 @@ test('each stroke consumes only the previous stock and preserves inherited faces
   assert.ok(count >= 3)
 })
 test('the scored cucumber stays connected after both passes', () => {
-  const l = buildLesson(api, foods[6], 'accordion')
+  const l = buildLesson(
+    api,
+    foods.find((f) => f.id === 'cucumber')!,
+    'accordion',
+  )
   for (const s of l.strokes.filter((s) => s.clearance)) {
     const p = l.pieces[s.minus[0]]
     const mesh = new api.Mesh({ numProp: 3, vertProperties: p.vertices, triVerts: p.indices })
@@ -215,7 +223,11 @@ test('trial range follows remaining stock, including accumulated rotation', () =
 })
 
 test('dicing preserves lateral spacing without changing the transverse cut plane', () => {
-  const l = buildLesson(api, foods[1], 'dice')
+  const l = buildLesson(
+    api,
+    foods.find((f) => f.id === 'potato')!,
+    'dice',
+  )
   const gaps = separations(l)
   const first = l.strokes.findIndex((s) => s.angle === 90)
   assert.ok(first > 0)
@@ -281,5 +293,47 @@ test('whole gourds yield the same intermediate portions as the shorter starts', 
   for (const id of rounds.results) {
     const { min, max } = rounds.pieces[id].box
     assert.ok(Math.abs(max[2] - min[2] - 28) < 1e-8)
+  }
+})
+
+test('every named form has unique stock, a distinct entry and its own first cut', () => {
+  assert.equal(new Set(foods.map((f) => f.id)).size, foods.length)
+  assert.equal(new Set(foods.map((f) => f.name)).size, foods.length)
+  const get = (id: string, cut?: string) => {
+    const f = foods.find((food) => food.id === id)!
+    return buildLesson(api, f, cut ?? f.cuts[0])
+  }
+  for (const f of foods.filter((f) => f.halfOf)) {
+    const half = get(f.id)
+    assert.ok(Math.abs(half.pieces[0].box.min[1]) < 0.00005)
+    assert.ok(half.strokes.every((s) => !s.removed.length))
+    if (f.cuts.includes('wedge')) assert.equal(get(f.id, 'wedge').results.length, 4)
+  }
+  for (const id of ['pepper', 'bell']) {
+    const whole = get(id, 'pepper')
+    const saved = whole.pieces[whole.strokes[4].before[0]]
+    const panel = get(id + 'Panel')
+    assert.ok(Math.abs(saved.volume / panel.pieces[0].volume - 1) < 1e-6)
+    assert.equal(panel.waste.length, 0)
+    assert.equal(panel.strokes[0].label, whole.strokes[4].label)
+  }
+  for (const base of ['scallion', 'leek']) {
+    const white = get(base + 'White'),
+      green = get(base + 'Green'),
+      whole = get(base)
+    assert.ok(white.strokes.every((s) => s.label.includes('葱白')))
+    assert.ok(green.strokes.every((s) => s.label.includes('葱绿')))
+    const trimmed = whole.pieces[whole.strokes[1].before[0]].volume
+    assert.ok(Math.abs((white.pieces[0].volume + green.pieces[0].volume) / trimmed - 1) < 1e-6)
+  }
+  for (const id of ['shiitake', 'shiitakeWhole']) {
+    const l = get(id, 'quarter')
+    assert.equal(l.results.length, 4)
+    assert.equal(l.waste.length, id === 'shiitake' ? 0 : 1)
+    assert.equal(l.strokes.at(-1)!.angle, 90)
+    for (const part of l.results) {
+      const d = id === 'shiitake' ? 1 : 2
+      assert.ok(l.pieces[part].box.max[d] - l.pieces[part].box.min[d] > 19)
+    }
   }
 })

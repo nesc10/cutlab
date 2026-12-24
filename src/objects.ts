@@ -297,7 +297,7 @@ export function foodMaterial(f: Food, skin: boolean) {
         '#include <begin_vertex>',
         '#include <begin_vertex>\nvLocal=position;',
       )
-    const id = f.id
+    const id = f.halfOf ?? f.section?.base ?? f.id
     const inner =
       id === 'napaHead' || id === 'napaHalf'
         ? 'diffuseColor.rgb=mix(vec3(.815,.793,.635),vec3(.41,.56,.09),smoothstep(.28,.94,along)*(.4+rad*.59));'
@@ -320,7 +320,7 @@ export function foodMaterial(f: Food, skin: boolean) {
       shader.fragmentShader.replace(
         '#include <color_fragment>',
         `#include <color_fragment>
-     vec3 p=vLocal;float along=p.x/${f.length.toFixed(2)}+.5;
+     vec3 p=${f.halfOf || id === 'shiitakeWhole' ? 'vec3(vLocal.x,vLocal.z,-vLocal.y)' : 'vLocal'}; p.x+=${(f.section?.centre ?? 0).toFixed(2)};float along=p.x/${(f.section?.length ?? f.length).toFixed(2)}+.5;
      float ang=atan(p.z,p.y);
      float rad=length(p.yz)/${(f.diameter / 2).toFixed(2)} /${id === 'carrot' ? 'sqrt(max(.015,1.-along))' : '1.'};
      vec2 st=vec2(p.x+sin(ang*4.+p.x*.2)*.45,ang*20.);
@@ -337,19 +337,23 @@ export function foodMaterial(f: Food, skin: boolean) {
       diffuseColor.rgb+=vec3(.17,.103,.042)*smoothstep(.74,.96,noise2((st+vec2(.47,0.))*vec2(1.7,.12)));`
           : ''
       }
-      ${['bok', 'napa', 'napaHead', 'napaHalf', 'spinach'].includes(id) ? leafPattern(id) : ''}
+      ${['bok', 'napa', 'napaHead', 'napaHalf', 'spinach', 'shanghaiLeaf', 'cabbageLeaf'].includes(id) ? leafPattern(id) : ''}
+      ${id === 'bokHead' ? 'diffuseColor.rgb=mix(vec3(.91,.92,.76),diffuseColor.rgb,smoothstep(.26,.62,along+.08*sin(ang*5.)));' : ''}
       ${id === 'shanghai' ? 'diffuseColor.rgb=mix(vec3(.52,.74,.29),diffuseColor.rgb,smoothstep(.28,.63,along));diffuseColor.rgb*=.8+.32*noise2(vec2(p.x*.087,ang*39.));' : ''}
       ${id === 'daikon' ? 'diffuseColor.rgb=mix(vec3(.56,.69,.266),diffuseColor.rgb,smoothstep(.015,.31,along+.043*line));' : ''}
       ${id === 'celery' ? 'diffuseColor.rgb*=.79+.17*sin(p.z*1.68)+.24*line;' : ''}
       ${id === 'bean' || id === 'longbean' ? 'diffuseColor.rgb*=.86+.21*line-.25*smoothstep(.89,.97,abs(sin(ang)));' : ''}
       ${id === 'ginger' ? 'diffuseColor.rgb*=.76+.28*fleck+.18*sin(along*76.+sin(ang)*2.);' : ''}
       ${
-        id === 'shiitake'
+        id === 'shiitake' || id === 'shiitakeWhole'
           ? `
+        if(p.y< -3.7){
+          diffuseColor.rgb=vec3(.67,.49,.29)*(.79+.25*noise2(p.xz*1.7));
+        }else{
         float rays=atan(p.x,p.z);
         float gill=1.-smoothstep(-1.2,.64,p.y);
         diffuseColor.rgb*=.65+.51*noise2(p.xz*.16)+.11*fleck;
-        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.76,.62,.4)*(.81+.19*sin(rays*97.)),gill);`
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.76,.62,.4)*(.81+.19*sin(rays*97.)),gill);}`
           : ''
       }
       ${id === 'onion' ? 'diffuseColor.rgb*=.78+.32*noise2(vec2(p.x*.031,ang*36.))+.16*sin(ang*15.);diffuseColor.rgb=mix(vec3(.78,.51,.52),diffuseColor.rgb,smoothstep(.02,.15,along));' : ''}
@@ -462,6 +466,16 @@ export function foodMaterial(f: Food, skin: boolean) {
        }`
          : ''
      }
+    ${
+      f.halfOf && skin
+        ? `if(vLocal.y<.0001){diffuseColor.rgb=vec3(${new T.Color(f.flesh)
+            .toArray()
+            .map((v) => v.toFixed(5))
+            .join(',')});${inner}}`
+        : ''
+    }
+    ${f.section && skin ? `if(abs(vLocal.x)>${(f.length / 2 - 0.001).toFixed(3)})diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.,.97,.78),.24);` : ''}
+    ${id.endsWith('Panel') && skin ? 'diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.82,.69,.32),.35*(1.-smoothstep(28.,36.,length(p.yz))));' : ''}
     `,
       )
   }

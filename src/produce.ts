@@ -23,6 +23,8 @@ export type Food = {
   prep: string
   cuts: string[]
   structure: string
+  halfOf?: string
+  section?: { base: string; centre: number; length: number }
   meat?: { thickness: number; aliases: string; source: string }
 }
 export const foods: Food[] = [
@@ -100,7 +102,55 @@ export const deg = Math.PI / 180
 export function model(api: ManifoldToplevel, f: Food): Manifold {
   const { Mesh, Manifold: M } = api,
     { length: L, diameter: D, id } = f
-  if (['king', 'napa', 'bok', 'spinach'].includes(id)) {
+  if (f.section) {
+    const { base, centre } = f.section
+    const whole = model(
+      api,
+      foods.find((food) => food.id === base)!,
+    )
+    const translated = whole.translate(-centre, 0, 0)
+    const right = translated.trimByPlane([1, 0, 0], -L / 2)
+    const middle = right.trimByPlane([-1, 0, 0], -L / 2)
+    const stock = middle.asOriginal()
+    for (const solid of [whole, translated, right, middle]) solid.delete()
+    return stock
+  }
+  if (id === 'pepperPanel' || id === 'bellPanel') {
+    const base = foods.find((item) => item.id === (id === 'pepperPanel' ? 'pepper' : 'bell'))!
+    const pepper = wholePepper(api, base)
+    const opened = pepper.trimByPlane([1, 0, 0], 9 - L / 2)
+    const [wall, core] = opened.decompose().sort((a, b) => b.volume() - a.volume())
+    const tube = wall.trimByPlane([-1, 0, 0], -9 - L / 2)
+    const half = tube.trimByPlane([0, -Math.SQRT1_2, -Math.SQRT1_2], 0)
+    const panel = half.trimByPlane([0, -Math.SQRT1_2, Math.SQRT1_2], 0)
+    const centred = panel.translate(-9, 0, 0)
+    const stock = centred.asOriginal()
+    for (const part of [pepper, opened, wall, core, tube, half, panel, centred]) part.delete()
+    return stock
+  }
+  if (f.halfOf) {
+    const whole = model(
+      api,
+      foods.find((food) => food.id === f.halfOf)!,
+    )
+    const half = whole.trimByPlane([0, 0, -1], 0)
+    const flat = half.rotate(90, 0, 0)
+    const stock = flat.asOriginal()
+    for (const solid of [whole, half, flat]) solid.delete()
+    return stock
+  }
+  if (id === 'shiitakeWhole') {
+    const cap = model(api, { ...f, id: 'shiitake' })
+    const stalk = M.cylinder(28, 6.5, 8.5, 32)
+    const turned = stalk.rotate(-90, 0, 0)
+    const stem = turned.translate(0, -28, 0)
+    const connected = cap.add(stem)
+    const resting = connected.rotate(90, 0, 0)
+    const stock = resting.asOriginal()
+    for (const part of [cap, stalk, turned, stem, connected, resting]) part.delete()
+    return stock
+  }
+  if (['king', 'napa', 'bok', 'spinach', 'shanghaiLeaf', 'cabbageLeaf'].includes(id)) {
     const mesh = id === 'king' ? kingOyster(api, f) : flatLeaf(api, f)
     const stock = mesh.asOriginal()
     mesh.delete()
@@ -112,7 +162,7 @@ export function model(api: ManifoldToplevel, f: Food): Manifold {
   if (id === 'celery') return celeryRib(api, f)
   if (id.startsWith('pumpkin')) return pumpkinStock(api, f)
   if (id.startsWith('winter')) return winterStock(api, f)
-  if (id === 'shanghai') return shanghaiBokChoy(api, f)
+  if (id === 'shanghai' || id === 'bokHead') return shanghaiBokChoy(api, f)
   if (['broccoli', 'cauliflower'].includes(id)) return floretModel(api)
   const r = D / 2,
     vs: number[] = [],
@@ -212,6 +262,10 @@ export function model(api: ManifoldToplevel, f: Food): Manifold {
       } else {
         radius *= 0.96 + 0.017 * Math.cos(6 * a + 2 * t) + 0.015 * Math.sin(21 * t)
         z = Math.sin(t * 4.7) * r * 0.17
+        if (id === 'broccoliStem' || id === 'cauliflowerStem') {
+          radius = r * (0.8 + 0.2 * t + 0.044 * Math.cos(5 * a + 1.4 * t) + 0.033 * Math.cos(3 * a))
+          z = 0.9 * Math.sin(t * 6)
+        }
         if (id === 'lettuce') radius *= (1.08 - 0.34 * t) * (1 + 0.025 * Math.cos(a * 10))
         if (id === 'yam') radius *= (1 - 0.18 * t) * (1 + 0.036 * Math.sin(11 * t + a))
         if (id === 'zucchini')
@@ -407,7 +461,7 @@ foods.push(
   ),
   item(
     'pepper',
-    '青椒',
+    '青椒·整个',
     'Green pepper',
     fruit,
     120,
@@ -416,11 +470,24 @@ foods.push(
     'bbd978',
     '青椒的蒂部向内凹，籽芯连在蒂下，四瓣椒壁围成空腔。',
     '取一整个青椒，洗净擦干，椒蒂朝左，找平稳的一面侧放。',
-    'rings pepper half quarter',
+    'rings pepper half quarter pepperDice',
+  ),
+  item(
+    'pepperPanel',
+    '青椒·单瓣',
+    'Pepper panel',
+    fruit,
+    66,
+    56,
+    '438516',
+    'bbd978',
+    '单瓣青椒呈弧形，内侧较浅，外侧有光泽。',
+    '取去蒂、去籽并沿凹槽分好的单瓣，外皮朝下放稳。',
+    'pepper pepperDice',
   ),
   item(
     'bell',
-    '彩椒',
+    '彩椒·整个',
     'Bell pepper',
     fruit,
     108,
@@ -429,7 +496,20 @@ foods.push(
     'ff9671',
     '彩椒肩部宽圆，分瓣椒壁包住中空的果腔，籽集中在蒂下。',
     '取一整个彩椒，洗净擦干，椒蒂朝左，找平稳的一面侧放。',
-    'rings pepper half quarter',
+    'rings pepper half quarter pepperDice',
+  ),
+  item(
+    'bellPanel',
+    '彩椒·单瓣',
+    'Bell panel',
+    fruit,
+    60,
+    62,
+    'ce291c',
+    'ff9671',
+    '分出的彩椒壁有一定厚度，内侧有浅色筋膜。',
+    '取一瓣去籽彩椒，清去突出的白筋，外皮朝下放稳。',
+    'pepper pepperDice',
   ),
   item(
     'lettuce',
@@ -631,7 +711,7 @@ foods.push(
   ),
   item(
     'bok',
-    '小白菜',
+    '小白菜·单叶',
     'Bok choy',
     leafy,
     145,
@@ -643,8 +723,21 @@ foods.push(
     'leaf chunk',
   ),
   item(
+    'bokHead',
+    '小白菜·整棵',
+    'Bok choy head',
+    leafy,
+    145,
+    76,
+    '377630',
+    'd5e8a3',
+    '白色叶柄在根端聚拢，较薄的叶片向外散开。',
+    '挑小棵，洗净根部泥沙，根端朝左，保留根盘。',
+    'half quarter leaf chunk',
+  ),
+  item(
     'shanghai',
-    '上海青',
+    '上海青·整棵',
     'Shanghai bok choy',
     leafy,
     124,
@@ -653,7 +746,20 @@ foods.push(
     'c2db8d',
     '绿色叶柄宽厚，接近根部时聚拢。',
     '剥去老叶，洗净根部泥沙，取一小棵，根部朝左。',
-    'leaf half chunk',
+    'leaf half chunk quarter',
+  ),
+  item(
+    'shanghaiLeaf',
+    '上海青·单叶',
+    'Bok choy leaf',
+    leafy,
+    124,
+    54,
+    '437d39',
+    'c2db8d',
+    '单叶的浅绿叶柄向叶尖逐渐变薄。',
+    '逐叶掰下冲洗，取一叶，梗端朝左放平。',
+    'leaf chunk',
   ),
   item(
     'napa',
@@ -708,6 +814,19 @@ foods.push(
     'quarter half wedge',
   ),
   item(
+    'cabbageLeaf',
+    '包菜·单叶',
+    'Cabbage leaf',
+    leafy,
+    132,
+    119,
+    '99bf61',
+    'ebf4c7',
+    '宽圆的叶片向外舒展，中心叶脉较厚。',
+    '逐叶剥下洗净，取一片较软的内叶，切去硬梗后摊平。',
+    'leafShred napaPieces',
+  ),
+  item(
     'spinach',
     '菠菜',
     'Spinach',
@@ -735,7 +854,7 @@ foods.push(
   ),
   item(
     'broccoli',
-    '西兰花',
+    '西兰花·花球',
     'Broccoli',
     stem,
     100,
@@ -747,8 +866,21 @@ foods.push(
     'floret',
   ),
   item(
+    'broccoliStem',
+    '西兰花·嫩茎',
+    'Broccoli stem',
+    stem,
+    78,
+    34,
+    '9ac36c',
+    'd1eab3',
+    '削去老皮的粗茎内侧颜色较浅，茎肉紧实。',
+    '切下花枝，去掉底部木质部分，削净硬皮，较平的一面朝下。',
+    'thin bias stick dice',
+  ),
+  item(
     'cauliflower',
-    '花菜',
+    '花菜·花球',
     'Cauliflower',
     stem,
     98,
@@ -760,8 +892,21 @@ foods.push(
     'floret',
   ),
   item(
+    'cauliflowerStem',
+    '花菜·嫩茎',
+    'Cauliflower stem',
+    stem,
+    64,
+    37,
+    'dfe6b7',
+    'fff4d5',
+    '去掉外层硬皮后，内侧的嫩芯较平滑。',
+    '分掉花枝，切去硬根，削净外皮，只取嫩茎放稳。',
+    'thin bias stick dice',
+  ),
+  item(
     'shiitake',
-    '香菇',
+    '香菇·菌盖',
     'Shiitake',
     fungus,
     66,
@@ -770,6 +915,19 @@ foods.push(
     'eadac1',
     '去柄的菌盖上部隆起，下面较平。',
     '擦净菌盖，去硬蒂，菌褶侧朝下放稳。',
+    'thin half quarter',
+  ),
+  item(
+    'shiitakeWhole',
+    '香菇·整朵',
+    'Shiitake',
+    fungus,
+    66,
+    60,
+    '855338',
+    'eadac1',
+    '菌柄连在菌盖中央，连接处有呈放射状的菌褶。',
+    '擦净表面，把香菇侧放，露出菌柄和菌盖的交界。',
     'thin half quarter',
   ),
 )
@@ -897,6 +1055,109 @@ foods.push(
     },
   },
 )
+// Portion endpoints use the same root, branch and cap landmarks as the complete stock.
+for (const base of ['scallion', 'leek', 'king']) {
+  const index = foods.findIndex((f) => f.id === base)
+  const whole = foods[index]
+  function section(
+    id: string,
+    name: string,
+    en: string,
+    start: number,
+    end: number,
+    cuts: string,
+    structure: string,
+    prep: string,
+  ): Food {
+    return {
+      ...whole,
+      id: base + id,
+      name: whole.name + '·' + name,
+      en,
+      length: end - start,
+      cuts: cuts.split(' '),
+      structure,
+      prep,
+      section: { base, centre: (start + end) / 2, length: whole.length },
+    }
+  }
+  if (base === 'king') {
+    foods.splice(
+      index + 1,
+      0,
+      section(
+        'Stem',
+        '菌柄',
+        'Mushroom stem',
+        -62,
+        35,
+        'round bias stick dice chunk',
+        '粗菌柄一端向菌盖收窄，中心肉质紧实。',
+        '取已分出菌盖的菌柄，修去硬根后放稳。',
+      ),
+    )
+    whole.name += '·整朵'
+  } else {
+    const large = base === 'leek'
+    const branch = large ? 24 : -36
+    foods.splice(
+      index + 1,
+      0,
+      section(
+        'White',
+        '葱白',
+        'White stalk',
+        -whole.length / 2 + 18,
+        branch,
+        large ? 'biasChunk chunk bias scallion' : 'scallion chunk biasChunk',
+        '去根的白色叶鞘紧密包合，靠近分叉处渐绿。',
+        '取去根的葱白，清理叶鞘间的泥沙，沥干放平。',
+      ),
+      section(
+        'Green',
+        '葱绿',
+        'Green leaves',
+        branch,
+        whole.length / 2,
+        'scallion chunk rings',
+        '分叉的葱叶向尖端逐渐变细，叶管中空。',
+        '取从分叉处分出的葱绿，顺着叶管理齐，避免压扁。',
+      ),
+    )
+    whole.name += '·整株'
+  }
+}
+
+// A prepared half skips the initial longitudinal cut. Keep stable IDs for existing lessons.
+for (const [id, unit, cuts] of [
+  ['carrot', '根', 'moon fan'],
+  ['potato', '个', 'wedge moon'],
+  ['lotus', '节', 'moon fan'],
+  ['daikon', '根', 'moon fan'],
+  ['yam', '根', 'moon'],
+  ['sweet', '个', 'wedge moon'],
+  ['cucumber', '根', 'moon fan'],
+  ['eggplant', '根', 'moon'],
+  ['zucchini', '根', 'moon fan'],
+  ['onion', '个', 'grain across wedge'],
+  ['tomato', '个', 'wedge thin'],
+  ['cabbage', '颗', 'wedge'],
+]) {
+  const index = foods.findIndex((f) => f.id === id)
+  const whole = foods[index]
+  const half: Food = {
+    ...whole,
+    id: id + 'Half',
+    halfOf: id,
+    name: whole.name + '·半' + unit,
+    en: 'Half ' + whole.en.toLowerCase(),
+    cuts: cuts.split(' '),
+    prep: '取已经纵剖的半' + unit + whole.name + '，切面朝下放稳。',
+  }
+  whole.name += '·整' + unit
+  foods.splice(index + 1, 0, half)
+}
+
 function floretModel(api: ManifoldToplevel) {
   const M = api.Manifold,
     parts: Manifold[] = []
