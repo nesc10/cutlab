@@ -316,12 +316,18 @@ export function createViewer(container: HTMLElement) {
     const move = smooth(t / 0.25)
     const angle = (intro ? 45 : (s?.angle ?? 90)) * deg
     const at = intro ? f.length * 0.32 : (s?.at ?? 0)
-    const height = f.meat ? f.meat.thickness + 25 : f.diameter + 14
-    const point = new V(angle === 0 ? 0 : at, 0, angle === 0 ? at : 0)
+    const thin = ['napa', 'bok', 'spinach', 'napaHalf'].includes(f.id)
+    const height = f.meat
+      ? f.meat.thickness + 25
+      : thin
+        ? pieces[0].box.max[1] - pieces[0].box.min[1] + 30
+        : f.diameter + 14
+    const root = s?.rootStop ?? 0
+    const point = new V(angle === 0 ? root / 2 : at, 0, angle === 0 ? at : 0)
     guidance.position.copy(point)
     guidance.rotation.y = -angle
     plane.visible = border.visible = g.切割面 && !split && (!prior || t >= 0.24)
-    guidance.scale.x = angle === 0 ? Math.max(1, f.length / 110) : 1
+    guidance.scale.x = angle === 0 ? Math.max(1, (f.length - root) / 110) : 1
     plane.scale.y = height / 60
     plane.position.y = height / 2
     border.scale.y = height / 60
@@ -331,10 +337,11 @@ export function createViewer(container: HTMLElement) {
     if (intro) from = undefined
     const transition = from ? smooth(t / 0.24) : 1
     const mid = from
-      ? new V(from.angle === 0 ? 0 : from.at, 0, from.angle === 0 ? from.at : 0).lerp(
-          point,
-          transition,
-        )
+      ? new V(
+          from.angle === 0 ? (from.rootStop ?? 0) / 2 : from.at,
+          0,
+          from.angle === 0 ? from.at : 0,
+        ).lerp(point, transition)
       : point.clone()
     let tilt = from ? T.MathUtils.lerp(from.angle * deg, angle, transition) : angle
     if (intro) {
@@ -344,7 +351,7 @@ export function createViewer(container: HTMLElement) {
       if (stage > 0) guidance.visible = false
     }
     blade.rotation.y = -tilt
-    blade.scale.x = angle === 0 ? Math.max(1, f.length / 165) : 1
+    blade.scale.x = angle === 0 ? (root ? (f.length - root) / 174 : Math.max(1, f.length / 165)) : 1
     blade.position
       .copy(mid)
       .add(
@@ -436,7 +443,7 @@ export function createViewer(container: HTMLElement) {
         const saved = past.includes(id),
           released = split && s.saved.includes(id)
         const removed = split && s.removed.includes(id)
-        if (removed && (s.clearance || portion === 1)) continue
+        if (removed && (s.clearance || s.rootStop || portion === 1)) continue
         if (
           !removed &&
           (saved ||

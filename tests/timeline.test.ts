@@ -88,6 +88,50 @@ test('prepared meat portions use the advertised spacing and keep every cut', () 
   }
 })
 
+test('napa leaf, prepared half and head have distinct starting stock and operations', () => {
+  const load = (id: string, cut: string) =>
+    buildLesson(
+      api,
+      foods.find((f) => f.id === id)!,
+      cut,
+    )
+  const leaf = load('napa', 'napaPieces')
+  const half = load('napaHalf', 'rootStrips')
+  const head = load('napaHead', 'half')
+  assert.equal(leaf.results.length, 12)
+  assert.equal(leaf.strokes[0].angle, 0)
+  assert.ok(leaf.pieces[0].box.max[1] - leaf.pieces[0].box.min[1] < 15)
+  assert.ok(Math.abs(half.pieces[0].box.min[1]) < 0.001)
+  assert.ok(half.pieces[0].volume > 0.45 * head.pieces[0].volume)
+  assert.ok(half.pieces[0].volume < 0.55 * head.pieces[0].volume)
+  assert.equal(half.strokes.filter((s) => s.rootStop === 24).length, 3)
+  assert.equal(half.results.length, 5)
+  assert.equal(half.waste.length, 4)
+  assert.ok(Math.abs(half.pieces[half.waste.at(-1)!].box.max[0] + 68) < 0.001)
+  assert.equal(head.results.length, 2)
+  assert.equal(head.waste.length, 0)
+})
+
+test('king oyster has a wide stem, neck, overhanging cap and complete centre planks', () => {
+  const f = foods.find((f) => f.id === 'king')!
+  const l = buildLesson(api, f, 'kingPlank')
+  const v = l.pieces[0].vertices
+  function width(min: number, max: number) {
+    const z = []
+    for (let i = 0; i < v.length; i += 3) if (v[i] >= min && v[i] <= max) z.push(v[i + 2])
+    assert.ok(z.length)
+    return Math.max(...z) - Math.min(...z)
+  }
+  assert.ok(width(39, 55) > width(-31, -12))
+  assert.ok(width(-31, -12) > width(28, 38) * 1.3)
+  assert.ok(
+    l.results.some((id) => {
+      const { min, max } = l.pieces[id].box
+      return max[0] - min[0] > 120 && Math.abs(max[2] - min[2] - 6) < 0.001
+    }),
+  )
+})
+
 test('earlier slices stay separated during a repeated parallel cut', () => {
   const l = buildLesson(api, foods[2], 'round'),
     gaps = separations(l)

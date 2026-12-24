@@ -18,6 +18,7 @@ export type Action = {
   tip: string
   pitch?: number
   clearance?: number
+  rootStop?: number
 }
 export type Stroke = Action & {
   normal: Vec3
@@ -67,6 +68,7 @@ export function buildLesson(
   function register(s: Manifold) {
     const data = s.getMesh(),
       run = data.runOriginalID.indexOf(skin)
+    if (!pieces.length && run < 0) throw Error('Missing source surface identity')
     const id = pieces.length
     pieces.push({
       vertices: data.vertProperties,
@@ -164,13 +166,16 @@ export function buildLesson(
     label: string,
     tip: string,
     pitch: number,
+    rootStop?: number,
   ) {
     const id = active[0],
       stock = solids.get(id)!
     const bottom = rotation === 180 ? -pieces[id].box.max[1] : pieces[id].box.min[1]
     const box = api.Manifold.cube([0.55, 100, 240], true)
     const aligned = box.rotate(0, 90 - angle, 0)
-    const positioned = aligned.translate(at, 50 + bottom + clearance, 0)
+    const positioned = rootStop
+      ? aligned.translate(-L + rootStop + 120, 50 + bottom, at)
+      : aligned.translate(at, 50 + bottom + clearance, 0)
     const tool = positioned.rotate(-rotation, 0, 0)
     const [slot, rest] = stock.split(tool)
     const removed = register(slot),
@@ -185,6 +190,7 @@ export function buildLesson(
       roll,
       at,
       clearance,
+      rootStop,
       label,
       tip,
       pitch,
@@ -286,6 +292,55 @@ export function buildLesson(
             )
         }
       }
+    } else if (cut === 'kingPlank') {
+      along(18, 0, '切下外侧一片', '沿菌柄从根端到盖端对刀。观察弧形外片的厚薄。', 'both', 6)
+      for (let at = 12; at >= -18; at -= 6)
+        along(
+          at,
+          0,
+          '顺柄纵切长片',
+          '刀刃顺着菌柄，向内移动 6 mm，保留菌盖与菌柄的连接。',
+          'both',
+          6,
+        )
+    } else if (cut === 'napaPieces') {
+      along(0, 0, '沿菜帮纵分', '把摘下的单叶放平，从白色菜帮的中线纵切到叶尖。')
+      for (let at = L - 30; at > -L; at -= 30) {
+        cross(
+          at,
+          90,
+          at > -15 ? '横切薄叶' : '横切厚帮',
+          at > -15
+            ? '两半并排放好，从叶尖开始，每隔 30 mm 横切。'
+            : '切到厚实的白色菜帮，保持间距，切好的帮、叶分开放。',
+          'both',
+          30,
+        )
+      }
+    } else if (cut === 'rootStrips') {
+      for (const at of [22, 0, -22])
+        score(
+          at,
+          0,
+          0,
+          0,
+          '顺菜帮纵切留根',
+          '让刀尖停在离根端 24 mm 处，纵切到底，根端暂时不切断。',
+          22,
+          24,
+        )
+      for (let at = L - 32; at > -L + 24; at -= 32)
+        cross(at, 90, '从叶端横切', '转动刀向，从叶端向根端每隔 32 mm 横切一排。', 'both', 32)
+      cross(-L + 24, 90, '最后切下根端', '提刀，避开扶菜手，分离根部和最后一排。', 'plus', 32)
+    } else if (f.id === 'napaHead') {
+      along(0, 0, '穿过根心纵剖', '保留根端，沿长轴通过菜心，把整颗白菜纵分两半。')
+      if (cut === 'quarter')
+        along(
+          0,
+          90,
+          '两半分别放平再剖',
+          '每次只取半颗，切面贴板，从根心再纵分。动画并排展示切面位置。',
+        )
     } else if (cut === 'floret') {
       along(0, 0, '顺着枝杈纵分', '从粗茎的中心对准两组花枝之间的空隙，避开花球。')
       along(0, 90, '逐枝分开', '两半分别放稳，沿剩余的分叉切开。这里并排演示两半的切面。')
@@ -294,7 +349,9 @@ export function buildLesson(
         -f.length * 0.085,
         90,
         '找准梗叶交界',
-        '将叶柄理齐，在厚梗过渡到薄叶的位置横切。较厚的梗与叶子分开放。',
+        f.id === 'napa'
+          ? '找到白色宽帮逐渐变薄的位置，横切一刀，将厚帮与薄叶分开。'
+          : '在厚梗过渡到薄叶的位置横切。较厚的梗与叶子分开放。',
       )
     } else if (cut === 'roll') {
       let hi = L,
@@ -380,6 +437,8 @@ export function buildLesson(
       cross(-d, 52, '取出斜段', '两端另留，继续处理中央这段。', 'plus')
       series(R, 4, 90, '翻稳切片', '将斜段转四分之一圈，沿长轴切薄片，观察平行四边形。')
     } else if (['dice', 'stick'].includes(cut)) {
+      if (f.id === 'king')
+        cross(35, 90, '分开菌盖与菌柄', '在菌盖下方收窄处横切，把两部分分别放稳，再按同一间距切。')
       const size = cut === 'dice' ? 14 : 9
       series(R, size, 0, '纵切厚片', '沿长轴切出等厚的片，留意弧形边料。')
       series(R, size, 90, '转向切条', '把片放平并排齐，沿长轴按相同宽度切条。')

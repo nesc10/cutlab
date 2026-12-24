@@ -1,3 +1,4 @@
+import { kingOyster, flatLeaf, cabbageHead } from './botanical.ts'
 import type { Manifold, ManifoldToplevel, Vec3 } from 'manifold-3d'
 
 export type Food = {
@@ -89,8 +90,14 @@ export const deg = Math.PI / 180
 export function model(api: ManifoldToplevel, f: Food): Manifold {
   const { Mesh, Manifold: M } = api,
     { length: L, diameter: D, id } = f
-  if (['bok', 'shanghai', 'napa', 'spinach', 'broccoli', 'cauliflower'].includes(id))
-    return complexModel(api, f)
+  if (['king', 'napa', 'bok', 'spinach'].includes(id)) {
+    const mesh = id === 'king' ? kingOyster(api, f) : flatLeaf(api, f)
+    const stock = mesh.asOriginal()
+    mesh.delete()
+    return stock
+  }
+  if (['napaHead', 'napaHalf', 'cabbage'].includes(id)) return cabbageHead(api, f)
+  if (['shanghai', 'broccoli', 'cauliflower'].includes(id)) return complexModel(api, f)
   const r = D / 2,
     vs: number[] = [],
     tris: number[] = []
@@ -134,7 +141,7 @@ export function model(api: ManifoldToplevel, f: Food): Manifold {
         aspect = depth
         y = (id === 'celery' ? 0.34 : 0.23) * r * radial * radial
         if (id === 'pumpkin') y += 0.65 * Math.sin(12 * a)
-      } else if (id === 'shiitake' || id === 'cabbage') {
+      } else if (id === 'shiitake') {
         radius *= Math.sin(Math.PI * u) * (1 + 0.025 * Math.sin(7 * a + 9 * t))
         if (id === 'shiitake') {
           aspect = 0.45
@@ -190,9 +197,6 @@ export function model(api: ManifoldToplevel, f: Food): Manifold {
           (0.86 + 0.095 * Math.cos(4 * a) + 0.023 * Math.sin(7 * a)) *
           (0.93 + 0.07 * Math.sin(t * Math.PI)) *
           (id === 'pepper' ? 1.1 - 0.29 * t : 1)
-      } else if (id === 'king') {
-        radius *= 0.855 + 0.14 * (1 - t) + 0.22 * Math.exp(-((t - 0.89) ** 2) * 410)
-        if (t > 0.9) radius *= Math.sqrt(10 * (1 - t))
       } else {
         radius *= 0.96 + 0.017 * Math.cos(6 * a + 2 * t) + 0.015 * Math.sin(21 * t)
         if (id === 'lettuce' || id === 'yam') radius *= 1 - 0.22 * t
@@ -443,13 +447,13 @@ foods.push(
     '杏鲍菇',
     'King oyster',
     fungus,
-    114,
-    49,
+    124,
+    56,
     'ede0c6',
     'fff8ea',
-    '菌柄厚实，顶端菌盖较深。',
-    '清理根部，擦净菌柄。',
-    'round diamond dice stick bias chunk half',
+    '菌柄中部厚、近盖处收窄。浅棕菌盖的下缘有放射状菌褶。',
+    '去掉硬根，擦净菌柄。菌盖朝右，选平稳的一面贴板。',
+    'kingPlank round half bias chunk dice stick diamond',
   ),
   item(
     'leek',
@@ -568,7 +572,7 @@ foods.push(
     '49823c',
     'd5e8a3',
     '白色叶柄比绿叶厚，中心嫩叶较小。',
-    '掰开逐叶冲洗，按根部方向对齐。',
+    '逐叶掰下洗净，取一叶摊平，叶柄朝左。',
     'leaf chunk',
   ),
   item(
@@ -586,16 +590,42 @@ foods.push(
   ),
   item(
     'napa',
-    '大白菜',
-    'Napa cabbage',
+    '大白菜·单叶',
+    'Napa leaf',
     leafy,
-    174,
-    84,
+    180,
+    90,
     '9bbb4e',
     'f7f5d0',
-    '宽白菜帮厚实，叶缘薄而起伏。',
-    '取几片叶子洗净，摊平对齐菜帮。',
-    'leaf chunk',
+    '一片叶子的白色菜帮厚实，向叶尖渐薄，薄叶沿两侧展开。',
+    '从外向内逐叶掰下，洗净沥干。取一叶摊平，菜帮朝左。',
+    'leaf napaPieces chunk',
+  ),
+  item(
+    'napaHalf',
+    '大白菜·半颗',
+    'Napa half',
+    leafy,
+    184,
+    90,
+    'a7c95a',
+    'f8f5d7',
+    '先纵剖取半颗，保留根心。根端把各层菜叶连在一起，方便横切。',
+    '取半颗洗净的白菜，切面朝下，根端朝左。纵切时先让根部保持相连。',
+    'rootStrips',
+  ),
+  item(
+    'napaHead',
+    '大白菜·整颗',
+    'Napa head',
+    leafy,
+    184,
+    90,
+    'a7c95a',
+    'f8f5d7',
+    '多层菜叶包住菜心，叶片在根部相连。保留根部可让各瓣不易散开。',
+    '取小棵大白菜，去外层老叶，保留根部。根端朝左放稳，纵分后再逐层清洗。',
+    'half quarter',
   ),
   item(
     'cabbage',
@@ -620,7 +650,7 @@ foods.push(
     '347530',
     'acc66c',
     '细长叶柄连着柔软的薄叶。',
-    '去掉老根，洗净叶隙中的细沙，少量理齐。',
+    '去掉老根，洗净叶隙中的细沙。取一叶放平，叶柄朝左。',
     'leaf chunk',
   ),
   item(
@@ -836,24 +866,18 @@ function complexModel(api: ManifoldToplevel, f: Food) {
         }
       }
   } else {
-    const thin = id === 'spinach',
-      wide = id === 'napa'
     for (let i = -2; i <= 2; i++) {
       const y = i * 3,
         z = Math.sin(i * 2.7) * D * 0.19
       const k = 1 - 0.058 * Math.abs(i)
-      oval(
-        [-0.26 * L, y * 0.55, z * 0.34],
-        [0.25 * L, thin ? 1.8 : 3.1, D * (thin ? 0.055 : wide ? 0.25 : 0.17)],
-        [0, -z * 0.65, i * 3],
-      )
+      oval([-0.26 * L, y * 0.55, z * 0.34], [0.25 * L, 3.1, D * 0.17], [0, -z * 0.65, i * 3])
       oval(
         [0.198 * L * k, y * 1.9, z],
-        [L * 0.299 * k, thin ? 1.4 : 2.3, D * 0.34 * k],
+        [L * 0.299 * k, 2.3, D * 0.34 * k],
         [i * 5, -z * 0.65, i * 3],
         24,
       )
-      oval([0, y, z * 0.7], [L * 0.36, thin ? 1.4 : 2.4, D * 0.038], [0, -z * 0.65, i * 3])
+      oval([0, y, z * 0.7], [L * 0.36, 2.4, D * 0.038], [0, -z * 0.65, i * 3])
     }
   }
   const combined = M.union(parts),

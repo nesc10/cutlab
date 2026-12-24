@@ -101,6 +101,7 @@ type Mode = (typeof modes)[number]
 const foodKeywords = (f: Food) =>
   [f.name, f.en, f.meat?.aliases, f.category].join(' ').toLowerCase()
 const categories = ['全部食材', ...new Set(foods.map((f) => f.category))]
+const napaForms = foods.filter((f) => f.id.startsWith('napa'))
 const keyFor = (f: Food, c: string) => f.id + '-' + c
 const lessons = foods.flatMap((f) => f.cuts.map((c) => ({ f, c, key: keyFor(f, c) })))
 const speeds = [0.25, 0.5, 1, 1.5, 2]
@@ -359,6 +360,12 @@ function App() {
       </p>
       <h4>示例尺寸</h4>
       <p>{current.size}。可按食材粗细调整。</p>
+      {cut === 'rootStrips' && (
+        <p>0.55 mm 窄槽用于标出止于根前的刀口。横切后每一排成组展示，根端和刀缝体积另计。</p>
+      )}
+      {cut === 'floret' && (
+        <p>模型选用花球之间已有空隙的四枝小朵，只在茎部连合。实际分枝位置各不相同。</p>
+      )}
       {['accordion', 'linked'].includes(cut) && (
         <p>为看清限深刀口，模型用 0.55 mm 宽的窄槽示意刀缝，并单列这部分体积。实际操作不用挖槽。</p>
       )}
@@ -392,10 +399,19 @@ function App() {
         <>
           <h4>怎样判断下一刀</h4>
           <p>
-            本课刀刃与长轴成 45°，刀身与砧板成 90°。每刀后示范滚动
-            90°，实际以切面和目标块大小为准。细端留长、粗端收短，最后将余料平分。
+            本课刀刃与长轴成 45°，刀身与砧板成 90°。每刀后示范滚动 90°，也有每次滚动 30° 至 45°
+            的做法。实际以切面和目标块大小为准。细端留长、粗端收短，最后将余料平分。
           </p>
         </>
+      )}
+      {cut === 'roll' && (
+        <a
+          href="https://www.bilibili.com/video/BV15gZzYXE4N/?t=180"
+          target="_blank"
+          rel="noreferrer"
+        >
+          小角度滚动示范 <ArrowUpRight />
+        </a>
       )}
       {cut === 'roll' && food.id === 'potato' && (
         <p>
@@ -577,6 +593,20 @@ function App() {
       </div>
       <div className="right-scroll">
         <div className="method">
+          {napaForms.includes(food) && (
+            <div className="chips forms" role="group" aria-label="白菜备料方式">
+              {napaForms.map((f) => (
+                <button
+                  key={f.id}
+                  aria-pressed={food === f}
+                  className={food === f ? 'on' : ''}
+                  onClick={() => select(f)}
+                >
+                  {f.id === 'napa' ? '逐叶掰下' : f.id === 'napaHalf' ? '取半颗' : '整颗纵剖'}
+                </button>
+              ))}
+            </div>
+          )}
           <div className="title">
             <h1>{current.name}</h1>
             <span className="tag">
@@ -843,6 +873,7 @@ function App() {
                 ) : (
                   <>
                     <b>第 {frame.i + 1} 刀</b> · {frame.stroke.label} · {frame.part}
+                    {frame.stroke.rootStop ? ' · 留根 ' + frame.stroke.rootStop + ' mm' : ''}
                     {frame.stroke.clearance ? ' · 留底 ' + frame.stroke.clearance + ' mm' : ''}
                   </>
                 )}

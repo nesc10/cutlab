@@ -32,6 +32,33 @@ const method = (
   alias,
 })
 export const methods: Record<string, Method> = {
+  kingPlank: method(
+    '纵切长片',
+    1,
+    '沿菌柄长轴切片，观察中间的长片怎样同时保留菌柄和菌盖。',
+    '片厚约 6 mm',
+    '菇盖比菌柄宽，外侧可能先切出短片。若菌柄滚动，先纵剖再放平。',
+    'https://www.mushroomcouncil.com/mushroom-101/varieties/king-trumpet/',
+    '杏鲍菇长片 纵切片',
+  ),
+  rootStrips: method(
+    '留根切块',
+    1,
+    '半颗白菜平放，先纵切几刀，靠根处保持连接，再从叶尖向根部横切。',
+    '纵切间隔 22 mm，根部留 24 mm，横切间距 32 mm',
+    '纵切时提前切断根部，菜叶容易散开。最后单独取下根端。',
+    'https://www.bilibili.com/video/BV1F8o5BEEQF/?t=298',
+    '半颗切段 留根改刀',
+  ),
+  napaPieces: method(
+    '宽叶切块',
+    0,
+    '取下单叶，先纵分宽叶，再从叶尖往菜帮横切，避免叶片过宽。',
+    '纵分两半，横切间距 30 mm',
+    '菜帮容易翘起，先放稳再切。成品中较厚的菜帮和薄叶可分开放。',
+    'https://www.kewpie.co.jp/recipes/cut/cut15/?id=hakusai',
+    '白菜切块 单叶切段',
+  ),
   meatSlice: method(
     '逆纹切片',
     1,
@@ -90,7 +117,7 @@ export const methods: Record<string, Method> = {
     1,
     '对准花枝的空隙，从茎部纵向分开，尽量保留花蕾。',
     '按自然分叉取小朵',
-    '不要直接横切花球。遇到紧密分枝，先从茎侧切开再用手分离。',
+    '先看花球之间的空隙。紧密相连时只划开分枝的茎部，再用手掰开，避免切碎花蕾。',
     'https://www.kikkoman.co.jp/homecook/tsushin/tips0025/',
     '西兰花分朵',
   ),

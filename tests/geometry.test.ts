@@ -25,6 +25,7 @@ for (const food of foods)
     test(food.id + ' ' + cut, () => {
       const { pieces, strokes, results, waste } = buildLesson(api, food, cut)
       assert.ok(strokes.length > 0)
+      assert.equal(pieces[0].skinEnd - pieces[0].skinStart, pieces[0].indices.length)
       const sum = [...results, ...waste].reduce((s, i) => s + pieces[i].volume, 0)
       assert.ok(Math.abs(sum / pieces[0].volume - 1) < 1e-6)
       pieces.forEach(closed)
@@ -40,7 +41,7 @@ for (const food of foods)
         )
         for (const [old, a, b] of s.parents) {
           assert.ok(Math.abs((pieces[a].volume + pieces[b].volume) / pieces[old].volume - 1) < 1e-5)
-          if (s.clearance) {
+          if (s.clearance || s.rootStop) {
             const slot = pieces[a],
               v = slot.vertices
             assert.ok(slot.volume > 0)
@@ -50,8 +51,19 @@ for (const food of foods)
               assert.ok(Math.abs(d) < 0.276)
               bottom = Math.min(bottom, v[j + 1] * Math.cos(roll) - v[j + 2] * Math.sin(roll))
             }
+            if (s.rootStop) {
+              const end = pieces[old].box.min[0] + s.rootStop
+              assert.ok(Math.abs(slot.box.min[0] - end) < 0.001)
+              // Off-centre slots run out at the tapered leaf edge before the centre tip.
+              const rest = pieces[b].vertices
+              assert.ok(slot.box.max[0] > 0)
+              for (let j = 0; j < rest.length; j += 3)
+                if (rest[j] > end + 0.001) assert.ok(Math.abs(rest[j + 2] - s.at) > 0.2749)
+              assert.ok(Math.abs(bottom - pieces[old].box.min[1]) < 0.001)
+              continue
+            }
             const floor = s.roll === 180 ? -pieces[old].box.max[1] : pieces[old].box.min[1]
-            assert.ok(Math.abs(bottom - floor - s.clearance) < 0.001)
+            assert.ok(Math.abs(bottom - floor - s.clearance!) < 0.001)
             continue
           }
           for (const k of [a, b]) {
