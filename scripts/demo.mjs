@@ -50,8 +50,10 @@ try {
     ['大白菜·整颗', '对半切', 4],
     ['牛外脊', '横切肉条', 6],
   ]) {
-    await p.locator('.food').filter({ hasText: f }).first().click()
-    await p.locator('.chips button').filter({ hasText: method }).first().click()
+    const [ingredient, form] = f.split('·')
+    await p.locator('.left .food').filter({ hasText: ingredient }).click()
+    if (form) await p.locator('.forms').getByRole('button', { name: form, exact: true }).click()
+    await p.locator('.cut-section').getByRole('button', { name: method, exact: true }).click()
     await p.waitForFunction(
       () => document.querySelector('.track input').max > 0 && !document.querySelector('.loading'),
     )

@@ -725,7 +725,7 @@ foods.push(
   item(
     'bokHead',
     '小白菜·整棵',
-    'Bok choy head',
+    'Bok choy',
     leafy,
     145,
     76,
@@ -790,7 +790,7 @@ foods.push(
   item(
     'napaHead',
     '大白菜·整颗',
-    'Napa head',
+    'Napa cabbage',
     leafy,
     184,
     90,

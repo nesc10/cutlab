@@ -15,12 +15,18 @@ try {
   await page.goto(process.env.CUTLAB_URL || 'http://127.0.0.1:4173/')
   await page.waitForSelector('.steps .now')
   const entries = page.locator('.left .food')
-  assert.equal(await entries.count(), foods.length)
+  const ingredients = [...new Set(foods.map((f) => f.name.split('·')[0]))]
+  const labels = await entries
+    .locator('span')
+    .evaluateAll((rows) => rows.map((e) => e.firstChild.textContent))
+  assert.deepEqual(labels, ingredients)
+  assert.equal(await page.locator('.left .count').innerText(), ingredients.length + ' 种食材')
+  console.log(ingredients.length, 'unique library rows')
   const results = []
   for (const [i, f] of foods.entries()) {
     const names = f.cuts.map((c) => methods[c].name)
     const report = await page.evaluate(
-      async ({ i, food, names }) => {
+      async ({ food, names }) => {
         const frame = () => new Promise((resolve) => requestAnimationFrame(resolve))
         const read = (selector) => document.querySelector(selector)
         const all = (selector) => Array.from(document.querySelectorAll(selector))
@@ -36,15 +42,25 @@ try {
           }
           await frame()
         }
-        const item = all('.left .food')[i]
+        const [ingredient, form] = food.split('·')
+        const item = all('.left .food').find(
+          (b) => b.querySelector('span').firstChild.textContent === ingredient,
+        )
         item.click()
         await ready()
         check(
-          item.getAttribute('aria-current') === 'true' && item.textContent.startsWith(food),
+          item.matches('.chosen[aria-current=true]') && all('.left .chosen').length === 1,
           'library selection',
         )
-        if (food.includes('·'))
-          check(read('.forms .on')?.textContent === food.split('·')[1], 'form')
+        if (form) {
+          const button = all('.forms button').find((b) => b.textContent === form)
+          check(button, 'missing form')
+          button.click()
+          await ready()
+          item.click()
+          await frame()
+          check(read('.forms [aria-pressed=true]')?.textContent === form, 'form after reselect')
+        } else check(!read('.forms'), 'redundant selector')
         check(read('.left .food.chosen img').naturalWidth > 0, 'thumbnail')
         for (const name of names) {
           read('.cut-section .link').click()
@@ -84,7 +100,7 @@ try {
         }
         return { first: names[0], cuts: names.length }
       },
-      { i, food: f.name, names },
+      { food: f.name, names },
     )
     results.push({ ingredient: f.id, ...report })
     if ((i + 1) % 10 === 0) console.log(i + 1, 'entries')
@@ -97,6 +113,7 @@ try {
   ]) {
     await library.click()
     await page.locator('dialog .search input').fill('单片' + name)
+    assert.equal(await page.locator('dialog .food').count(), 1)
     await page.locator('dialog .food').click()
     await page.locator('.step.now').waitFor()
     for (const form of ['整个', half, '单片']) {
@@ -109,10 +126,11 @@ try {
         true,
       )
       if (form === '整个') {
-        await page.screenshot({ path: 'evidence/mobile-' + name + '.png' })
+        await page.screenshot({ path: 'evidence/mobile-' + name + '.png', animations: 'disabled' })
         await library.click()
         const current = page.locator('dialog .food.chosen')
-        assert.ok((await current.innerText()).includes(name + '·整个'))
+        assert.equal((await current.innerText()).split('\n')[0], name)
+        assert.equal(await page.locator('dialog .food').count(), ingredients.length)
         assert.ok(
           await current.evaluate((el) => {
             const item = el.getBoundingClientRect(),
@@ -120,7 +138,8 @@ try {
             return item.top >= list.top && item.bottom <= list.bottom
           }),
         )
-        await page.getByRole('button', { name: '关闭' }).click()
+        await current.click()
+        assert.equal((await library.innerText()).trim(), name + '·整个')
       }
     }
   }

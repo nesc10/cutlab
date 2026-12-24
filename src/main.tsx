@@ -3,7 +3,6 @@ import { createRoot } from 'react-dom/client'
 import {
   Bookmark,
   History,
-  BookOpen,
   ChefHat,
   FlaskConical,
   CircleHelp,
@@ -111,6 +110,11 @@ const foodKeywords = (f: Food) =>
     .toLowerCase()
 const categories = ['全部食材', ...new Set(foods.map((f) => f.category))]
 const ingredientName = (f: Food) => f.name.split('·')[0]
+const ingredients = Array.from(new Set(foods.map(ingredientName)), (name) => {
+  const forms = foods.filter((f) => ingredientName(f) === name)
+  const cover = forms.find((f) => f.name.includes('·整')) ?? forms[0]
+  return { name, forms, cover }
+})
 const keyFor = (f: Food, c: string) => f.id + '-' + c
 const lessons = foods.flatMap((f) => f.cuts.map((c) => ({ f, c, key: keyFor(f, c) })))
 const speeds = [0.25, 0.5, 1, 1.5, 2]
@@ -197,7 +201,7 @@ function App() {
     write('saved', next)
   }
   function revealIngredient(f: Food) {
-    if (list.includes(f)) return
+    if (list.some(({ matches }) => matches.includes(f))) return
     search('')
     filter(categories[0])
   }
@@ -226,6 +230,14 @@ function App() {
     details(false)
     if (!keepLab) setLab(false)
     resetLab(f)
+  }
+  function selectStock(f: Food) {
+    if (f === food) {
+      show('')
+      return
+    }
+    const keepCut = ingredientName(f) === ingredientName(food) && f.cuts.includes(cut)
+    select(f, keepCut ? cut : f.cuts[0], lab)
   }
   function switchMode(m: Mode) {
     changeMode(m)
@@ -313,16 +325,22 @@ function App() {
     window.addEventListener('keydown', keys)
     return () => window.removeEventListener('keydown', keys)
   })
-  const list = foods.filter(
-    (f) =>
-      (category === categories[0] || f.category === category) &&
-      foodKeywords(f).includes(query.trim().toLowerCase()),
-  )
+  const list = useMemo(() => {
+    const term = query.trim().toLowerCase()
+    return ingredients
+      .filter(({ cover }) => category === categories[0] || cover.category === category)
+      .map(({ name, cover, forms }) => ({
+        name,
+        cover,
+        matches: forms.filter((f) => foodKeywords(f).includes(term)),
+      }))
+      .filter(({ matches }) => matches.length)
+  }, [category, query])
   const controls = (
     <>
       <header className="section-title">
         <h2>食材库</h2>
-        <span className="count">{foods.length} 种形态</span>
+        <span className="count">{list.length} 种食材</span>
       </header>
       <label className="search">
         <Search />
@@ -342,33 +360,28 @@ function App() {
         <ChevronDown />
       </label>
       <div className="foods">
-        {list.map((f) => (
-          <button
-            key={f.id}
-            className={'food ' + (f === food ? 'chosen' : '')}
-            aria-current={f === food}
-            onClick={() =>
-              select(
-                f,
-                f !== food && ingredientName(f) === ingredientName(food) && f.cuts.includes(cut)
-                  ? cut
-                  : f.cuts[0],
-                lab,
-              )
-            }
-          >
-            <Thumb food={f} />
-            <span>
-              {f.name}
-              <small>{f.en}</small>
-            </span>
-            {f === food && (
-              <i>
-                <Check />
-              </i>
-            )}
-          </button>
-        ))}
+        {list.map(({ name, cover, matches }) => {
+          const current = matches.includes(food)
+          return (
+            <button
+              key={name}
+              className={'food ' + (current ? 'chosen' : '')}
+              aria-current={current}
+              onClick={() => selectStock(current ? food : matches[0])}
+            >
+              <Thumb food={cover} />
+              <span>
+                {name}
+                <small>{cover.en}</small>
+              </span>
+              {current && (
+                <i>
+                  <Check />
+                </i>
+              )}
+            </button>
+          )
+        })}
         {!list.length && <p className="empty">没有匹配的食材</p>}
       </div>
     </>
@@ -642,9 +655,7 @@ function App() {
       {methods[c].name}
     </button>
   )
-  const forms = food.name.includes('·')
-    ? foods.filter((f) => ingredientName(f) === ingredientName(food))
-    : []
+  const { name, forms } = ingredients.find((item) => item.forms.includes(food))!
   const lessonPanel = (
     <>
       <div className="cut-section">
@@ -662,24 +673,6 @@ function App() {
       </div>
       <div className="right-scroll">
         <div className="method">
-          {forms.length > 1 && (
-            <div
-              className="chips forms"
-              role="group"
-              aria-label={ingredientName(food) + '起始形态'}
-            >
-              {forms.map((f) => (
-                <button
-                  key={f.id}
-                  aria-pressed={food === f}
-                  className={food === f ? 'on' : ''}
-                  onClick={() => select(f, f.cuts.includes(cut) ? cut : f.cuts[0])}
-                >
-                  {f.name.split('·')[1]}
-                </button>
-              ))}
-            </div>
-          )}
           <div className="title">
             <h1>{current.name}</h1>
             <span className="tag">
@@ -771,14 +764,13 @@ function App() {
     </>
   )
   const choosingCut = dialog === '可用刀法'
-  const options = dialog === '最近查看' ? recent : bookmarks
+  const options = dialog === '最近查看' ? recent : dialog === '我的收藏' ? bookmarks : []
   const terms = keyword.trim().toLowerCase().split(/\s+/)
   const matches = (
-    dialog === '我的收藏' || dialog === '最近查看'
-      ? options.map((k) => lessons.find((item) => item.key === k)!).filter(Boolean)
-      : lessons
+    choosingCut
+      ? lessons.filter(({ f }) => f === food)
+      : options.map((k) => lessons.find((item) => item.key === k)!).filter(Boolean)
   ).filter(({ f, c }) => {
-    if (choosingCut && food !== f) return false
     const text = [choosingCut ? '' : foodKeywords(f), methods[c].name, methods[c].alias]
       .join(' ')
       .toLowerCase()
@@ -819,13 +811,10 @@ function App() {
             <ChefHat />
             刀工课堂
           </button>
-          <button onClick={() => browse('刀法图鉴')}>
-            <BookOpen />
-            刀法图鉴
-          </button>
           <button
             className={lab ? 'active' : ''}
             onClick={() => {
+              if (lab) return
               setLab(true)
               inspectAs('live')
               resetLab(food)
@@ -1094,7 +1083,19 @@ function App() {
             </div>
           </div>
         </section>
-        <aside className="right">{lab ? experiment : lessonPanel}</aside>
+        <aside className="right">
+          {forms.length > 1 && (
+            <div className="forms" role="group" aria-label={name + '起始形态'}>
+              <span>起始形态</span>
+              {forms.map((f) => (
+                <button key={f.id} aria-pressed={food === f} onClick={() => selectStock(f)}>
+                  {f.name.split('·')[1]}
+                </button>
+              ))}
+            </div>
+          )}
+          {lab ? experiment : lessonPanel}
+        </aside>
       </main>
       <dialog
         ref={panel}

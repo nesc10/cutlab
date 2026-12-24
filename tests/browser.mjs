@@ -6,6 +6,7 @@ const sizes = [
   [1440, 900],
   [1280, 720],
   [1920, 1080],
+  [320, 568],
   [390, 844],
   [430, 932],
   [844, 390],
@@ -74,7 +75,7 @@ for (const engine of [chromium, webkit, firefox]) {
       document.documentElement.scrollWidth > innerWidth,
       ...[
         ...document.querySelectorAll(
-          '.food,.step,.modes button,.chips button,.play-row,.mobile-select,.top',
+          '.food,.step,.modes button,.chips button,.forms button,.play-row,.mobile-select button,.top',
         ),
       ]
         .filter((n) => n.clientWidth > 0 && n.scrollWidth > n.clientWidth + 2)
@@ -87,6 +88,8 @@ for (const engine of [chromium, webkit, firefox]) {
     await ready()
     assert.equal(await page.title(), 'Cutlab')
     assert.equal(await page.locator('.brand').innerText(), 'Cutlab')
+    const navigation = ['刀工课堂', '自由实验']
+    assert.deepEqual(await page.locator('nav button').allTextContents(), navigation)
     const render = (await page.locator('canvas').count()) ? 'webgl' : 'text fallback'
     console.log(name, browser.version(), render)
     if (name !== 'chromium') {
@@ -101,7 +104,7 @@ for (const engine of [chromium, webkit, firefox]) {
       await btn('下一刀').press('Enter')
       assert.equal(await at(), 5.4)
       await shot(name)
-      await activate(page.locator('.food').filter({ hasText: '莲藕·整节' }))
+      await activate(page.locator('.food').filter({ hasText: '莲藕' }))
       await ready()
       assert.equal(await page.locator('h1').innerText(), '圆片')
       assert.deepEqual(errors, [])
@@ -114,10 +117,18 @@ for (const engine of [chromium, webkit, firefox]) {
       await page.setViewportSize({ width, height })
       await page.waitForTimeout(210)
       await check()
+      if (height > 500)
+        assert.deepEqual(await page.locator('nav button:visible').allTextContents(), navigation)
+      if (width === 320) {
+        const bar = await page.locator('.player').boundingBox()
+        const forms = await page.locator('.forms').boundingBox()
+        assert.ok(forms.y + forms.height <= bar.y)
+      }
       await shot('viewport-' + width + 'x' + height)
       if (width === 390) {
         await page.locator('.mobile-select button').first().click()
-        await page.locator('dialog .food').filter({ hasText: '土豆·整个' }).click()
+        assert.equal(await page.locator('dialog .food').count(), 39)
+        await page.locator('dialog .food').filter({ hasText: '土豆' }).click()
         await ready()
         assert.match(await page.locator('.mobile-select').innerText(), /土豆/)
         await page.locator('.mobile-select button').last().click()
@@ -232,9 +243,7 @@ for (const engine of [chromium, webkit, firefox]) {
     await click('我的收藏')
     assert.ok(await page.locator('.matches button').count())
     await click('关闭')
-    await click('刀法图鉴')
-    await page.locator('dialog input').fill('土豆 滚刀')
-    await page.locator('.matches button').click()
+    await page.locator('.left .food').filter({ hasText: '土豆' }).click()
     await ready()
     assert.equal(await page.locator('h1').innerText(), '滚刀块')
     assert.deepEqual(await page.locator('.tabs button').allTextContents(), ['刀法步骤', '要点提示'])
@@ -258,7 +267,7 @@ for (const engine of [chromium, webkit, firefox]) {
     await seek(500)
     await shot('potato-dice', true)
     await click('播放')
-    await page.locator('.food').filter({ hasText: '莲藕·整节' }).click()
+    await page.locator('.food').filter({ hasText: '莲藕' }).click()
     await ready()
     assert.equal(await at(), 0)
     await seek(500)
@@ -282,6 +291,9 @@ for (const engine of [chromium, webkit, firefox]) {
     await click('执行切割')
     await ready()
     await shot('experiment')
+    await page.locator('.food.chosen').click()
+    await click('整根')
+    await click('自由实验')
     assert.match(await page.locator('.lab').innerText(), /已执行 2 刀/)
     await click('撤销')
     await ready()
@@ -304,6 +316,7 @@ for (const engine of [chromium, webkit, firefox]) {
     await click('执行切割')
     await ready()
     assert.match(await warning.innerText(), /^这一刀没有切开余料/)
+    await shot('experiment-graze')
     assert.ok(await btn('重做').isEnabled())
     assert.match(await page.locator('.lab').innerText(), /已执行 1 刀/)
     await offset.fill('0')
@@ -319,6 +332,18 @@ for (const engine of [chromium, webkit, firefox]) {
     await click('执行切割')
     await ready()
     assert.match(await page.locator('.lab').innerText(), /已执行 3 刀/)
+    const librarySearch = page.getByPlaceholder('搜索食材')
+    await librarySearch.fill('半片冬瓜')
+    assert.equal(await page.locator('.left .count').innerText(), '1 种食材')
+    await page.locator('.left .food').click()
+    await ready()
+    assert.equal(await page.locator('.forms [aria-pressed=true]').innerText(), '半片')
+    await click('整个')
+    await ready()
+    assert.equal(await librarySearch.inputValue(), '')
+    assert.match(await page.locator('.lab-title').innerText(), /冬瓜·整个/)
+    assert.match(await page.locator('.lab').innerText(), /已执行 0 刀/)
+    await shot('lab-forms')
     await click('刀工课堂')
     await ready()
     await page.locator('.food').first().click()
@@ -373,7 +398,8 @@ for (const engine of [chromium, webkit, firefox]) {
       ['冬瓜', '半片'],
       ['南瓜', '半个'],
     ]) {
-      await ingredient(name + '·单片')
+      await ingredient(name)
+      assert.equal(await page.locator('.forms [aria-pressed=true]').innerText(), '单片')
       await click('切丁')
       await ready()
       for (const form of ['整个', half, '单片']) {
@@ -381,7 +407,7 @@ for (const engine of [chromium, webkit, firefox]) {
         await ready()
         assert.equal(await page.locator('h1').innerText(), '切丁')
         assert.equal(await page.locator('.forms [aria-pressed=true]').innerText(), form)
-        assert.ok((await page.locator('.food.chosen').innerText()).includes(name + '·' + form))
+        assert.equal((await page.locator('.food.chosen').innerText()).split('\n')[0], name)
         assert.equal(await at(), 0)
         await shot(name + '-' + form)
         if (form === '整个') {
@@ -390,7 +416,19 @@ for (const engine of [chromium, webkit, firefox]) {
         }
       }
     }
-    await ingredient('小葱·整株')
+    await click('半个')
+    await ready()
+    await click('收藏课程')
+    await ingredient('小葱')
+    for (const dialog of ['我的收藏', '最近查看']) {
+      await click(dialog)
+      await page.locator('dialog input').fill('半个南瓜 切丁')
+      await page.locator('.matches button').click()
+      await ready()
+      assert.equal(await page.locator('.forms [aria-pressed=true]').innerText(), '半个')
+      assert.equal(await page.locator('h1').innerText(), '切丁')
+      await ingredient('小葱')
+    }
     await steps.last().hover()
     await page.locator('.steps').screenshot({ path: dir + '/scallion-hover.png' })
     await steps.nth(1).click()
@@ -442,7 +480,8 @@ for (const engine of [chromium, webkit, firefox]) {
     const selected = page.locator('dialog .food[aria-current="true"]')
     await library.click()
     await selected.waitFor()
-    assert.match(await selected.innerText(), /大白菜·单叶/)
+    assert.equal((await selected.innerText()).split('\n')[0], '大白菜')
+    assert.match(await library.innerText(), /大白菜·单叶/)
     assert.ok(
       await selected.evaluate((b) => {
         const row = b.getBoundingClientRect()
@@ -455,7 +494,8 @@ for (const engine of [chromium, webkit, firefox]) {
     await click('关闭')
     await library.click()
     await selected.waitFor()
-    assert.match(await selected.innerText(), /大白菜·单叶/)
+    assert.equal((await selected.innerText()).split('\n')[0], '大白菜')
+    assert.match(await library.innerText(), /大白菜·单叶/)
     await click('关闭')
     await page.setViewportSize({ width: 1440, height: 900 })
     const category = page.getByLabel('食材分类')

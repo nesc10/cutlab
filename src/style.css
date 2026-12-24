@@ -693,12 +693,31 @@ article > header {
   gap: 9px;
   margin-top: 17px;
 }
-.chips.forms {
+.forms {
   display: flex;
-  margin: 0 0 14px;
+  align-items: center;
+  gap: 6px;
+  margin: var(--side) var(--side) 0;
+  font-weight: 600;
 }
-.chips.forms button {
+.forms span {
+  margin-right: 6px;
+}
+.forms button {
   flex: 1;
+  height: 36px;
+  font-size: 13px;
+  border-radius: 9px;
+  color: #4e5a51;
+  background: #f6f7f4;
+}
+.forms button:hover {
+  color: var(--green);
+  background: var(--soft);
+}
+.forms button[aria-pressed='true'] {
+  color: white;
+  background: var(--green);
 }
 .chips button,
 .quick button,
@@ -1067,6 +1086,9 @@ dialog .chips .empty {
     margin-top: 11px;
     gap: 7px;
   }
+  .forms {
+    margin-top: 12px;
+  }
   .method {
     padding-top: 12px;
   }
@@ -1254,6 +1276,9 @@ dialog .chips .empty {
   .track {
     gap: 10px;
   }
+  .forms {
+    margin-top: 12px;
+  }
   .method {
     padding-top: 12px;
   }
@@ -1298,8 +1323,7 @@ dialog .chips .empty {
     height: 54px;
     padding: 0 11px;
   }
-  nav svg,
-  nav button:first-child {
+  nav svg {
     display: none;
   }
   .brand {
@@ -1313,12 +1337,6 @@ dialog .chips .empty {
   nav {
     gap: 13px;
   }
-  .top:has(nav button:nth-child(3).active) nav button:first-child {
-    display: flex;
-  }
-  .top:has(nav button:nth-child(3).active) nav button:nth-child(2) {
-    display: none;
-  }
   .top-right .icon,
   .top-right > button:first-child {
     width: 31px;
@@ -1327,7 +1345,7 @@ dialog .chips .empty {
     width: 17px;
   }
   .scene {
-    height: clamp(335px, 42dvh, 450px);
+    height: clamp(min(335px, 53dvh), 42dvh, 450px);
   }
   .scene-head,
   .scene-foot {
@@ -1353,6 +1371,15 @@ dialog .chips .empty {
   }
 }
 @media (max-width: 370px) {
+  .mobile-select button {
+    font-size: 13px;
+    gap: 4px;
+    white-space: nowrap;
+  }
+  .mobile-select img {
+    width: 28px;
+    height: 28px;
+  }
   .modes button {
     padding: 0 6px;
   }
