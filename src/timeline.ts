@@ -1,4 +1,4 @@
-import { intro, type Lesson } from './engine.ts'
+import type { Lesson } from './engine.ts'
 
 export const smooth = (v: number) => {
   v = Math.max(0, Math.min(1, v))
@@ -16,20 +16,17 @@ export function sample(lesson: Lesson, time: number) {
   const roll = prev + ((stroke?.roll ?? 0) - prev) * smooth(t / 0.24)
   const fall = smooth((t - 0.36) / 0.2),
     rise = smooth((t - 0.59) / 0.17)
-  const part =
-    time < intro
-      ? '备菜'
-      : finish
-        ? '成品'
-        : t < 0.24 && prev !== stroke?.roll
-          ? '滚动'
-          : t < 0.36
-            ? '对刀'
-            : t < 0.56
-              ? '落刀'
-              : t < 0.76
-                ? '提刀'
-                : '分开'
+  const part = finish
+    ? '成品'
+    : t < 0.24 && prev !== stroke?.roll
+      ? '滚动'
+      : t < 0.36
+        ? '对刀'
+        : t < 0.56
+          ? '落刀'
+          : t < 0.76
+            ? '提刀'
+            : '分开'
   return {
     i,
     stroke,
@@ -44,8 +41,8 @@ export function sample(lesson: Lesson, time: number) {
     arrange: smooth((time - duration + 2) / 1.35),
   }
 }
-export function lessonSteps(lesson: Lesson | undefined, prep: string) {
-  const steps = [{ at: 0, title: '准备食材', tip: prep }]
+export function lessonSteps(lesson?: Lesson) {
+  const steps: { at: number; title: string; tip: string }[] = []
   if (!lesson) return steps
   for (const s of lesson.strokes) {
     if (steps.at(-1)?.title !== s.label) steps.push({ at: s.start, title: s.label, tip: s.tip })
@@ -59,7 +56,7 @@ export function lessonSteps(lesson: Lesson | undefined, prep: string) {
 }
 
 export function stops(lesson: Lesson) {
-  const result = [0, intro]
+  const result = [0]
   for (const s of lesson.strokes) {
     for (const phase of [0.26, 0.56, 0.76, 1]) result.push(s.start + (s.end - s.start) * phase)
   }

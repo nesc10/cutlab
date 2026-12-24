@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { deg, type Food } from './produce.ts'
-import { intro as prepTime, type Lesson, type Piece } from './engine.ts'
+import type { Lesson, Piece } from './engine.ts'
 import { sample, smooth, separations } from './timeline.ts'
 import { add, board, cleaver, foodMaterial, geometry, softShadow, stalk } from './objects.ts'
 
@@ -305,10 +305,10 @@ export function createViewer(container: HTMLElement) {
     const display = inspect === 'live',
       single = inspect === 'single',
       compare = inspect === 'compare'
-    // Keep the raw ingredient unobstructed before the first preparation cut.
+    // Bring the blade into view during first alignment, without a separate pre-roll.
     const entry =
-      !preview && time < prepTime && ['pepper', 'bell', 'winter', 'leek', 'scallion'].includes(f.id)
-        ? smooth((time - prepTime + 0.82) / 0.82)
+      !preview && i === 0 && ['pepper', 'bell', 'winter', 'leek', 'scallion'].includes(f.id)
+        ? smooth(t / 0.25)
         : 1
     const ready = !!s && !finish && entry > 0
     const rr = roll * deg
@@ -319,10 +319,9 @@ export function createViewer(container: HTMLElement) {
     controls.maxPolarAngle = single ? Math.PI : Math.PI * 0.497
     blade.visible = display && g.刀具 && ready
     guidance.visible = display && ready
-    const intro = time < prepTime && s?.angle === 90 && strokes.some((c) => c.angle === 45)
     const move = smooth(t / 0.25)
-    const angle = (intro ? 45 : (s?.angle ?? 90)) * deg
-    const at = intro ? f.length * 0.32 : (s?.at ?? 0)
+    const angle = (s?.angle ?? 90) * deg
+    const at = s?.at ?? 0
     const thin = ['napa', 'bok', 'spinach', 'napaHalf'].includes(f.id)
     const winter = f.id === 'winter'
     const height = winter
@@ -343,8 +342,7 @@ export function createViewer(container: HTMLElement) {
     border.scale.y = height / 60
     trace.visible = g.落刀位置
     trajectory.visible = g.运动轨迹
-    let from: typeof prior | undefined = prior
-    if (intro) from = undefined
+    const from = prior
     const transition = from ? smooth(t / 0.24) : 1
     const mid = from
       ? new V(
@@ -353,13 +351,7 @@ export function createViewer(container: HTMLElement) {
           from.angle === 0 ? from.at : 0,
         ).lerp(point, transition)
       : point.clone()
-    let tilt = from ? T.MathUtils.lerp(from.angle * deg, angle, transition) : angle
-    if (intro) {
-      const stage = smooth((time - 1.65) / 0.75)
-      mid.x = T.MathUtils.lerp(mid.x, s.at, stage)
-      tilt = T.MathUtils.lerp(tilt, s.angle * deg, stage)
-      if (stage > 0) guidance.visible = false
-    }
+    const tilt = from ? T.MathUtils.lerp(from.angle * deg, angle, transition) : angle
     blade.rotation.y = -tilt
     blade.scale.x = angle === 0 ? (root ? (f.length - root) / 174 : Math.max(1, f.length / 165)) : 1
     blade.position
@@ -385,7 +377,7 @@ export function createViewer(container: HTMLElement) {
     const info = []
     if (g.刀刃夹角) info.push(Math.round(angle / deg) + '°')
     if (g.旋转角度 && turn && t < 0.34) info.push('滚动 ' + turn + '°')
-    if (g.进刀距离 && s?.pitch && !intro) info.push(s.pitch.toFixed(1) + ' mm')
+    if (g.进刀距离 && s?.pitch) info.push(s.pitch.toFixed(1) + ' mm')
     label.textContent = guidance.visible ? info.join(' · ') : ''
     label.hidden = !label.textContent
     skin.emissive.setHex(g.当前操作 && display && !finish ? 0x341900 : 0)

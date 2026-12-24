@@ -47,12 +47,12 @@ test('replay, reverse navigation and exact contact instants', () => {
 })
 test('guided steps follow the outline through repeated strokes and final arrangement', () => {
   const l = buildLesson(api, foods[0], 'roll')
-  const steps = lessonSteps(l, foods[0].prep)
+  const steps = lessonSteps(l)
   assert.deepEqual(
     steps.map((s) => s.title),
-    ['准备食材', '切去根蒂', '修去细尖', '斜切第一块', '滚动后再斜切', '分匀最后两块', '查看成品'],
+    ['切去根蒂', '修去细尖', '斜切第一块', '滚动后再斜切', '分匀最后两块', '查看成品'],
   )
-  for (const step of steps.slice(1, -1)) assert.equal(sample(l, step.at).stroke.label, step.title)
+  for (const step of steps.slice(0, -1)) assert.equal(sample(l, step.at).stroke.label, step.title)
   assert.equal(steps.at(-1)!.at, l.duration)
   assert.equal(sample(l, steps.at(-1)!.at).arrange, 1)
 })

@@ -29,7 +29,7 @@ export function useLesson(
   const cache = useRef<{ key: string; lesson: Lesson } | null>(null)
   const [busy, setBusy] = useState(true)
   const [retry, reload] = useState(0)
-  const steps = useMemo(() => lessonSteps(lesson, food.prep), [lesson, food])
+  const steps = useMemo(() => lessonSteps(lesson), [lesson])
   const chapters = useMemo(() => steps.map((s) => s.at), [steps])
   function seek(t: number) {
     clock.current = t
@@ -96,7 +96,7 @@ export function useLesson(
     if (!lesson) return
     play(false)
     const points = knife
-      ? [0, ...lesson.strokes.map((s) => s.start), lesson.duration]
+      ? [...lesson.strokes.map((s) => s.start), lesson.duration]
       : stepping
         ? chapters
         : stops(lesson)
@@ -104,11 +104,10 @@ export function useLesson(
   }
   function toggle() {
     if (!lesson || busy) return
-    if (!playing && stepping && (clock.current < chapters[1] || clock.current >= lesson.duration)) {
-      seek(clock.current >= lesson.duration ? 0 : chapters[1])
-      return
+    if (clock.current >= lesson.duration) {
+      seek(0)
+      if (stepping) return
     }
-    if (clock.current >= lesson.duration) seek(0)
     play(!playing)
   }
   useEffect(() => {

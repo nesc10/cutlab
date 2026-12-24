@@ -26,7 +26,12 @@ for (const food of foods)
     test(food.id + ' ' + cut, () => {
       const lesson = buildLesson(api, food, cut)
       const { pieces, strokes, results, waste } = lesson
-      const steps = lessonSteps(lesson, food.prep)
+      const steps = lessonSteps(lesson)
+      assert.equal(strokes[0].start, 0)
+      assert.equal(steps[0].at, 0)
+      assert.equal(steps[0].title, strokes[0].label)
+      assert.equal(steps[0].tip, strokes[0].tip)
+      assert.ok(steps.every((s) => s.title !== '准备食材'))
       const points = steps.map((s) => s.at)
       for (let i = 1; i < steps.length; i++) {
         assert.equal(jump(points, points[i - 1], 1), points[i])

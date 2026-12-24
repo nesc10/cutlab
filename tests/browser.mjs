@@ -97,9 +97,9 @@ for (const engine of [chromium, webkit, firefox]) {
         await page.waitForTimeout(200)
       }
       await activate(btn('下一刀'))
-      assert.equal(await at(), 2.4)
+      assert.equal(await at(), 2.7)
       await btn('下一刀').press('Enter')
-      assert.equal(await at(), 5.1)
+      assert.equal(await at(), 5.4)
       await shot(name)
       await activate(page.locator('.food').nth(2))
       await ready()
@@ -143,11 +143,11 @@ for (const engine of [chromium, webkit, firefox]) {
           .filter((row) => getComputedStyle(row).backgroundColor !== 'rgba(0, 0, 0, 0)')
           .map((row) => row.getAttribute('aria-current')),
       )
-    await steps.nth(2).hover()
+    await steps.nth(1).hover()
     await page.waitForTimeout(200)
     assert.deepEqual(await coloredSteps(), ['step'])
-    assert.match(await currentStep.innerText(), /准备食材/)
-    await steps.nth(2).click()
+    assert.match(await currentStep.innerText(), /切去根蒂/)
+    await steps.nth(1).click()
     assert.match(await currentStep.innerText(), /修去细尖/)
     assert.deepEqual(await coloredSteps(), ['step'])
     await click('重新开始')
@@ -160,13 +160,13 @@ for (const engine of [chromium, webkit, firefox]) {
     assert.equal(paused, await at())
     await click('重新开始')
     await click('下一步')
-    assert.equal(await at(), 2.4)
+    assert.equal(await at(), 0.7)
     await click('上一步')
     assert.equal(await at(), 0)
     await click('下一刀')
     await click('下一刀')
     await click('上一刀')
-    assert.equal(await at(), 2.4)
+    assert.equal(await at(), 2.7)
     await click('循环播放')
     assert.match(await btn('循环播放').getAttribute('class'), /selected/)
     await click('循环播放')
@@ -175,17 +175,15 @@ for (const engine of [chromium, webkit, firefox]) {
     await click('分步教学')
     await click('重新开始')
     await click('继续下一步')
-    assert.equal(await at(), 2.4)
-    await click('继续下一步')
     await page.waitForTimeout(330)
     await page.locator('.learn-action button').click()
-    assert.ok((await at()) > 2.4 && (await at()) < 5.1)
+    assert.ok((await at()) > 0 && (await at()) < 2.7)
     for (const [target, title] of [
-      [5.1, '修去细尖'],
-      [7.8, '斜切第一块'],
-      [10.5, '滚动后再斜切'],
-      [21.3, '分匀最后两块'],
-      [26.9, '查看成品'],
+      [2.7, '修去细尖'],
+      [5.4, '斜切第一块'],
+      [8.1, '滚动后再斜切'],
+      [18.9, '分匀最后两块'],
+      [24.5, '查看成品'],
     ]) {
       await click('继续下一步')
       await btn('播放').waitFor({ timeout: 18000 })
@@ -196,16 +194,16 @@ for (const engine of [chromium, webkit, firefox]) {
     assert.equal(await at(), 0)
     await click('下一步')
     await click('下一步')
-    assert.equal(await at(), 5.1)
+    assert.equal(await at(), 5.4)
     await click('上一步')
-    assert.equal(await at(), 2.4)
+    assert.equal(await at(), 2.7)
     await click('自由观察')
     for (const [id, t] of [
-      ['preview', 8.6],
-      ['slice', 9.1],
-      ['lift', 9.8],
-      ['rotation', 10.85],
-      ['successive', 19.2],
+      ['preview', 6.2],
+      ['slice', 6.7],
+      ['lift', 7.4],
+      ['rotation', 8.45],
+      ['successive', 16.8],
       ['result', 500],
     ]) {
       await seek(t)
@@ -249,13 +247,13 @@ for (const engine of [chromium, webkit, firefox]) {
     await searchCut.fill('轮切')
     assert.deepEqual(await cutOptions.allTextContents(), ['圆片'])
     await click('关闭')
-    await seek(9.1)
+    await seek(6.7)
     await shot('potato-roll', true)
     await click('播放')
     await click('切丁')
     await ready()
     assert.equal(await at(), 0)
-    await seek(24.6)
+    await seek(22.2)
     await shot('potato-sticks', true)
     await seek(500)
     await shot('potato-dice', true)
@@ -304,15 +302,15 @@ for (const engine of [chromium, webkit, firefox]) {
     await ingredient('青椒')
     assert.equal(await page.locator('h1').innerText(), '切圈')
     await shot('pepper-whole', true)
-    await seek(6.09)
+    await seek(3.69)
     await shot('pepper-core', true)
     await seek(500)
     await shot('pepper-rings', true)
     await click('纵切椒丝')
     await ready()
-    assert.match(await page.locator('.step.now').innerText(), /整个青椒/)
+    assert.match(await page.locator('.step.now').innerText(), /切下蒂端/)
     assert.match(await page.locator('.steps').innerText(), /取出籽芯[\s\S]*分出一瓣椒壁/)
-    await seek(17.9)
+    await seek(15.5)
     await shot('pepper-wall', true)
     await seek(500)
     await shot('pepper-strips', true)
@@ -331,7 +329,7 @@ for (const engine of [chromium, webkit, firefox]) {
           const overlay = page.locator('.annotation:not(.grain)')
           assert.equal(await overlay.isVisible(), false)
           await shot('whole-' + name, true)
-          await seek(2.7)
+          await seek(0.3)
           assert.equal(await overlay.isVisible(), true)
         }
         await seek(500)
@@ -359,7 +357,7 @@ for (const engine of [chromium, webkit, firefox]) {
     await click('取半颗')
     await ready()
     assert.equal(await page.locator('h1').innerText(), '留根切块')
-    await seek(3.22)
+    await seek(0.82)
     assert.match(await page.locator('.cue').innerText(), /留根 24 mm/)
     await shot('napa-half')
     await seek(500)
@@ -376,8 +374,11 @@ for (const engine of [chromium, webkit, firefox]) {
     await click('逐叶掰下')
     await ready()
     await click('分步教学')
-    await click('继续下一步')
     assert.match(await page.locator('.step.now').innerText(), /找准梗叶交界/)
+    await click('继续下一步')
+    await btn('播放').waitFor()
+    assert.match(await currentStep.innerText(), /查看成品/)
+    await click('从头练习')
     await check()
     await shot('mobile-napa')
     await click('自由观察')

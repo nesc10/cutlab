@@ -43,7 +43,6 @@ export type Lesson = {
   waste: number[]
 }
 export type Manual = { angle: number; turn: number; at: number }
-export const intro = 2.4
 export function plane(angle: number, roll: number, at: number) {
   const a = angle * deg,
     b = roll * deg
@@ -86,7 +85,7 @@ export function buildLesson(
     return id
   }
   let active = [register(source)],
-    time = intro,
+    time = 0,
     roll = 0
   const L = f.length / 2,
     R = f.diameter / 2

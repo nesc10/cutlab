@@ -337,11 +337,7 @@ function App() {
   )
   const item = l?.pieces[l.results[piece % l.results.length]]
   const preview = lab && inspect === 'live' && time === total && !playing
-  const angle = preview
-    ? manual.angle
-    : time < 2.4 && cut === 'roll' && food.id === 'carrot'
-      ? 45
-      : frame?.stroke?.angle
+  const angle = preview ? manual.angle : frame?.stroke?.angle
   const turn = preview ? manual.turn : (frame?.stroke?.roll ?? 0) - (frame?.prior?.roll ?? 0)
   const at = preview ? manual.at : frame?.stroke?.at
   const pitch = preview
@@ -650,7 +646,7 @@ function App() {
         </div>
         {tab === '刀法步骤' ? (
           <>
-            {mode === '分步教学' && (
+            {mode === '分步教学' && steps[active] && (
               <div className="learn-action">
                 <small aria-live="polite">
                   {active + 1} / {steps.length} · {steps[active].title}
@@ -822,7 +818,7 @@ function App() {
               aria-label={food.name + current.name + '三维场景'}
             />
             {busy && <span className="loading">准备三维场景…</span>}
-            {player.unsupported && (
+            {player.unsupported && steps[active] && (
               <div className="fallback">
                 <Thumb food={food} />
                 <b>当前设备无法显示 WebGL 2</b>
@@ -896,15 +892,9 @@ function App() {
             {pieceControls}
             {inspect === 'live' && frame && time > 0 && !preview && !frame.finish && (
               <div className="cue">
-                {frame.part === '备菜' ? (
-                  food.prep
-                ) : (
-                  <>
-                    <b>第 {frame.i + 1} 刀</b> · {frame.stroke.label} · {frame.part}
-                    {frame.stroke.rootStop ? ' · 留根 ' + frame.stroke.rootStop + ' mm' : ''}
-                    {frame.stroke.clearance ? ' · 留底 ' + frame.stroke.clearance + ' mm' : ''}
-                  </>
-                )}
+                <b>第 {frame.i + 1} 刀</b> · {frame.stroke.label} · {frame.part}
+                {frame.stroke.rootStop ? ' · 留根 ' + frame.stroke.rootStop + ' mm' : ''}
+                {frame.stroke.clearance ? ' · 留底 ' + frame.stroke.clearance + ' mm' : ''}
               </div>
             )}
             {inspect === 'compare' && (
