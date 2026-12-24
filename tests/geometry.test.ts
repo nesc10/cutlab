@@ -1,0 +1,54 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import Module from 'manifold-3d'
+import {foods,deg} from '../src/produce.ts'
+import {buildLesson,type Piece} from '../src/engine.ts'
+
+const api=await Module();api.setup()
+function closed(p:Piece){
+ const edges=new Map<number,number>(),v=p.vertices,n=v.length/3
+ assert.ok(v.every(Number.isFinite)&&p.volume>0)
+ for(let i=0;i<p.indices.length;i++){
+   const a=p.indices[i],b=p.indices[i%3===2?i-2:i+1]
+   assert.ok(a<n&&a!==b)
+   const key=Math.min(a,b)*n+Math.max(a,b)
+   edges.set(key,(edges.get(key)||0)+(a>b?1:-1))
+ }
+ assert.ok([...edges.values()].every(e=>e===0))
+}
+for(const food of foods)for(const cut of food.cuts)test(food.id+' '+cut,()=>{
+ const {pieces,strokes,results,waste}=buildLesson(api,food,cut)
+ assert.ok(strokes.length>0)
+ const sum=[...results,...waste].reduce((s,i)=>s+pieces[i].volume,0)
+ assert.ok(Math.abs(sum/pieces[0].volume-1)<1e-6)
+ pieces.forEach(closed)
+ for(const s of strokes){
+   const [x,y,z]=s.normal,angle=s.angle*deg,roll=s.roll*deg
+   assert.ok(Math.abs(y*Math.cos(roll)-z*Math.sin(roll))<1e-8)
+   assert.ok(Math.abs(x*Math.cos(angle)+(z*Math.cos(roll)+y*Math.sin(roll))*Math.sin(angle))<1e-8)
+   for(const [old,a,b] of s.parents){
+    assert.ok(Math.abs((pieces[a].volume+pieces[b].volume)/pieces[old].volume-1)<1e-5)
+    for(const k of [a,b]){
+     const p=pieces[k],v=p.vertices
+     const dist=(i:number)=>x*v[i*3]+y*v[i*3+1]+z*v[i*3+2]-s.offset
+     const sign=k===a?1:-1
+     for(let j=0;j<v.length/3;j++)assert.ok(sign*dist(j)>-0.00005)
+     let cap=0
+     for(let j=0;j<p.indices.length;j+=3){
+       const [u,w,h]=p.indices.subarray(j,j+3)
+       if([u,w,h].some(i=>Math.abs(dist(i))>.00005))continue
+       const [A,B,C]=[0,1,2].map(i=>v[w*3+i]-v[u*3+i])
+       const [D,E,F]=[0,1,2].map(i=>v[h*3+i]-v[u*3+i])
+       cap-=sign*((B*F-C*E)*x+(C*D-A*F)*y+(A*E-B*D)*z)
+     }
+     assert.ok(cap>0)
+    }
+   }
+ }
+ if(cut==='roll'){
+   const volumes=results.map(i=>pieces[i].volume)
+   assert.ok(Math.max(...volumes)/Math.min(...volumes)<1.05)
+ }
+ if(food.id==='lotus'&&cut==='round')for(const i of results)assert.equal(pieces[i].genus,9)
+ if(cut==='dice')assert.ok(results.some(i=>pieces[i].box.max.every((value,j)=>Math.abs(value-pieces[i].box.min[j]-14)<.001)))
+})
