@@ -11,4 +11,4 @@ Runtime notices are reproduced in [public/THIRD_PARTY_LICENSES.txt](public/THIRD
 |[Lucide](https://github.com/lucide-icons/lucide)|ISC and included Feather MIT terms|Interface icons|
 |[Manifold](https://github.com/elalish/manifold)|Apache 2.0|Solid compilation and runtime experiment WASM|
 
-Playwright, FFmpeg, Vite, Prettier and TypeScript are development tools. Their executables are not part of the static package. Culinary links are references. Teaching text, choices of dimensions and examples are written for CutLab.
+Playwright, FFmpeg, Vite, Prettier and TypeScript are development tools. Their executables are not part of the static package. Culinary links are references. Teaching text, choices of dimensions and examples are written for Cutlab. The four linked Bilibili videos are cited in VIDEO_REVIEW.md. Their frames, audio and subtitles are excluded from distribution.

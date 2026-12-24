@@ -1,6 +1,6 @@
-# 切什么 CutLab
+# Cutlab
 
-An interactive, Chinese-language knife skills reference. Select a vegetable and method, play or step through cuts, orbit an individual piece and compare the result with the original. The catalog contains 33 ingredients, 28 named methods and 171 pairings. Dimensions are examples. The release uses procedural models, reproducible mesh operations and static assets. It has no service backend, sign-in, remote asset dependency or Blender step.
+An interactive, Chinese-language knife skills reference. Select an ingredient and method, play or step through cuts, orbit an individual piece and compare the result with the original. The catalog contains 39 ingredients, 41 preparation entries, 36 named methods and 190 pairings. Dimensions are examples. The release uses procedural models, reproducible mesh operations and static assets. It has no service backend, sign-in, remote asset dependency or Blender step.
 
 ## Run locally
 
@@ -25,7 +25,10 @@ Open [the production preview](http://127.0.0.1:4173/). This is a static HTTP sit
 - Start with 胡萝卜 → 滚刀块. Compare the blade direction, blade inclination, roll and axial pitch under 刀法步骤 and 要点提示.
 - Try 莲藕 → 圆片 → 单块观察 → 侧视图. Switch pieces to compare the exposed end with a fresh cut face. The dimensions shown are local bounding box lengths.
 - Try 土豆 → 切丁. Go to the last cut in each direction to see sheets, sticks and dice. The animation preserves their registration to illustrate the grid. In the kitchen, rest small batches flat before continuing.
-- Search in 刀法图鉴 for a dish such as 咖喱土豆. Bookmark a course with the title icon. Bookmarks, recent visits and viewed results stay in the current browser.
+- In 分步教学, continue to the next labelled stage. Repeated strokes in one operation play together. Use knife navigation to inspect individual passes.
+- Compare 大白菜·单叶, 大白菜·半颗 and 大白菜·整颗. The first starts with a detached leaf. The second keeps a common root until the last cut. The third goes lengthwise through the core.
+- Try 杏鲍菇 → 纵切长片 to see the stem and cap in section. Compare 横切肉条 on 牛外脊 with the grain guide enabled.
+- Search by food, alias or cut. Bookmark a course with the title icon. Bookmarks, recent visits and viewed results stay in the current browser.
 - Space plays and pauses when the viewer has focus. Left and right step through the clock. Shift plus an arrow moves by cut. Home resets the timeline. Escape closes menus. Orbit by dragging, pan with the right button or two fingers, and zoom with the wheel or a pinch.
 - In 自由实验 change the blade angle, turn or axial position. At 90° an additional thickness control is available. Execute a cut, undo or redo, and replay the current sequence. Teaching data remains unchanged. All manual cuts target only the remaining stock.
 
@@ -33,7 +36,7 @@ Open [the production preview](http://127.0.0.1:4173/). This is a static HTTP sit
 
 Run `npm test` for geometry, content and timeline tests. For browser tests install the Playwright engines with `npx playwright install chromium firefox webkit`, start the local site and run `npm run browser`. Set `CUTLAB_URL=http://127.0.0.1:4173/` to test the built site. `node scripts/demo.mjs` uses Playwright and FFmpeg to record the core examples. With the development server on 5173, `node tests/gallery.mjs` makes the contact sheets and `node scripts/thumbnails.mjs` refreshes the small catalog images.
 
-See [architecture and authoring](ARCHITECTURE.md), [platform choices](DECISIONS.md), [culinary research](RESEARCH.md), [test evidence](TEST_REPORT.md), [known issues](KNOWN_ISSUES.md), [licenses](ASSET_LICENSES.md) and [roadmap](ROADMAP.md).
+See [architecture and authoring](ARCHITECTURE.md), [platform choices](DECISIONS.md), [culinary research](RESEARCH.md), [video checks in Chinese](VIDEO_REVIEW.md), [test evidence](TEST_REPORT.md), [known issues](KNOWN_ISSUES.md), [licenses](ASSET_LICENSES.md) and [roadmap](ROADMAP.md).
 
 ## Static hosting
 

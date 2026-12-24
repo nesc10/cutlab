@@ -1,8 +1,10 @@
-# CutLab checkpoint
+# Cutlab checkpoint
 
 Phase 5 Web delivery, 24 December 2026. The requested architecture is a shared TypeScript core, React Web delivery first and native WeChat UI later. All solids and materials are procedural. The repository is local.
 
-Completed work covers 33 foods, 28 named methods and 171 pairings, deterministic playback, step and observation modes, manual experiments, search, local learning history, bookmarks, responsive controls, a static build and recorded examples. The latest run passed 178 Node checks and the production browser suite. See [TEST_REPORT.md](TEST_REPORT.md) for inputs and tolerances.
+Completed work covers 39 ingredients across 41 preparation entries, 36 named methods and 190 pairings, deterministic playback, step and observation modes, manual experiments, search, local learning history, bookmarks, responsive controls, a static build and recorded examples. The latest run passed 201 Node checks and the production browser suite. See [TEST_REPORT.md](TEST_REPORT.md) for inputs and tolerances.
+
+See [VIDEO_REVIEW.md](VIDEO_REVIEW.md) for time-linked checks of four user references. The latest changes group repeated strokes in guided playback, remove dish data, add six boneless proteins, separate napa preparations, and refine stems, caps, leaves, pepper walls and the final layout.
 
 The current technical risks are mobile graphics throughput, course delivery within WeChat size limits, nonrigid ingredients and remaining advanced preparation operations. See [KNOWN_ISSUES.md](KNOWN_ISSUES.md). Physical device profiling and culinary review remain open.
 
