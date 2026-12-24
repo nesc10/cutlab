@@ -1,0 +1,207 @@
+[
+  {
+    "ingredient": "carrot",
+    "options": "全部 16",
+    "cuts": 16
+  },
+  {
+    "ingredient": "potato",
+    "options": "全部 11",
+    "cuts": 11
+  },
+  {
+    "ingredient": "lotus",
+    "options": "全部 7",
+    "cuts": 7
+  },
+  {
+    "ingredient": "daikon",
+    "options": "全部 10",
+    "cuts": 10
+  },
+  {
+    "ingredient": "yam",
+    "options": "全部 7",
+    "cuts": 7
+  },
+  {
+    "ingredient": "sweet",
+    "options": "全部 8",
+    "cuts": 8
+  },
+  {
+    "ingredient": "cucumber",
+    "options": "全部 13",
+    "cuts": 13
+  },
+  {
+    "ingredient": "eggplant",
+    "options": "全部 8",
+    "cuts": 8
+  },
+  {
+    "ingredient": "zucchini",
+    "options": "全部 7",
+    "cuts": 7
+  },
+  {
+    "ingredient": "onion",
+    "options": "全部 6",
+    "cuts": 6
+  },
+  {
+    "ingredient": "tomato",
+    "options": "全部 4",
+    "cuts": 4
+  },
+  {
+    "ingredient": "pepper",
+    "options": "全部 4",
+    "cuts": 4
+  },
+  {
+    "ingredient": "bell",
+    "options": "全部 4",
+    "cuts": 4
+  },
+  {
+    "ingredient": "lettuce",
+    "options": "全部 7",
+    "cuts": 7
+  },
+  {
+    "ingredient": "rice",
+    "options": "全部 6",
+    "cuts": 6
+  },
+  {
+    "ingredient": "king",
+    "options": "全部 8",
+    "cuts": 8
+  },
+  {
+    "ingredient": "leek",
+    "options": "全部 5",
+    "cuts": 5
+  },
+  {
+    "ingredient": "scallion",
+    "options": "全部 3",
+    "cuts": 3
+  },
+  {
+    "ingredient": "bean",
+    "options": "全部 4",
+    "cuts": 4
+  },
+  {
+    "ingredient": "longbean",
+    "options": "全部 3",
+    "cuts": 3
+  },
+  {
+    "ingredient": "garlic",
+    "options": "全部 2",
+    "cuts": 2
+  },
+  {
+    "ingredient": "ginger",
+    "options": "全部 3",
+    "cuts": 3
+  },
+  {
+    "ingredient": "winter",
+    "options": "全部 3",
+    "cuts": 3
+  },
+  {
+    "ingredient": "pumpkin",
+    "options": "全部 3",
+    "cuts": 3
+  },
+  {
+    "ingredient": "bok",
+    "options": "全部 2",
+    "cuts": 2
+  },
+  {
+    "ingredient": "shanghai",
+    "options": "全部 3",
+    "cuts": 3
+  },
+  {
+    "ingredient": "napa",
+    "options": "全部 3",
+    "cuts": 3
+  },
+  {
+    "ingredient": "napaHalf",
+    "options": "全部 1",
+    "cuts": 1
+  },
+  {
+    "ingredient": "napaHead",
+    "options": "全部 2",
+    "cuts": 2
+  },
+  {
+    "ingredient": "cabbage",
+    "options": "全部 3",
+    "cuts": 3
+  },
+  {
+    "ingredient": "spinach",
+    "options": "全部 2",
+    "cuts": 2
+  },
+  {
+    "ingredient": "celery",
+    "options": "全部 3",
+    "cuts": 3
+  },
+  {
+    "ingredient": "broccoli",
+    "options": "全部 1",
+    "cuts": 1
+  },
+  {
+    "ingredient": "cauliflower",
+    "options": "全部 1",
+    "cuts": 1
+  },
+  {
+    "ingredient": "shiitake",
+    "options": "全部 3",
+    "cuts": 3
+  },
+  {
+    "ingredient": "chicken",
+    "options": "全部 2",
+    "cuts": 2
+  },
+  {
+    "ingredient": "duck",
+    "options": "全部 2",
+    "cuts": 2
+  },
+  {
+    "ingredient": "beef",
+    "options": "全部 3",
+    "cuts": 3
+  },
+  {
+    "ingredient": "lamb",
+    "options": "全部 3",
+    "cuts": 3
+  },
+  {
+    "ingredient": "pork",
+    "options": "全部 2",
+    "cuts": 2
+  },
+  {
+    "ingredient": "salmon",
+    "options": "全部 2",
+    "cuts": 2
+  }
+]

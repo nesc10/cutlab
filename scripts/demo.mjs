@@ -36,6 +36,9 @@ try {
   await p.goto(process.env.CUTLAB_URL || 'http://127.0.0.1:5173/')
   await p.waitForSelector('.canvas canvas')
   for (const [f, method, seconds] of [
+    ['青椒', '纵切椒丝', 14],
+    ['冬瓜', '切丁', 12],
+    ['小葱', '切段', 7],
     ['胡萝卜', '滚刀块', 20],
     ['莲藕', '圆片', 9],
     ['土豆', '切丁', 15],
