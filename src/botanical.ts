@@ -180,27 +180,128 @@ export function shanghaiBokChoy(api: ManifoldToplevel, f: Food) {
   return result
 }
 
-// Concave end faces need paired caps so the triangulation follows the groove.
-export function curvedSection(api: ManifoldToplevel, f: Food) {
-  const celery = f.id === 'celery'
+// The middle 28 mm has the exact contour of the separately sold round.
+// The long axis lies across the board, so rolling the disk flat is a rigid X rotation.
+export function winterStock(api: ManifoldToplevel, f: Food) {
+  const whole = f.id === 'winterWhole'
+  const profile = whole
+    ? [
+        [-106, 4],
+        [-105, 14],
+        [-102, 31],
+        [-95, 48],
+        [-84, 62],
+        [-70, 71],
+        [-53, 76],
+        [-31, 77.7],
+        [-14, 78],
+        [14, 78],
+        [39, 77.8],
+        [60, 76],
+        [78, 70],
+        [89, 59],
+        [98, 42],
+        [103, 26],
+        [105, 9],
+        [104, 3],
+      ]
+    : [
+        [-14, 78],
+        [14, 78],
+      ]
+  const melon = sweep(api, profile.length, 96, (i, a) => {
+    const [z, r] = profile[i]
+    return [r * Math.cos(a), r * Math.sin(a), z]
+  })
+  let stock = whole ? melon : melon.rotate(90, 0, 0)
+  if (!whole) melon.delete()
+  if (f.id === 'winterHalf') {
+    const half = stock.trimByPlane([Math.SQRT1_2, 0, -Math.SQRT1_2], 0)
+    stock.delete()
+    stock = half
+  }
+  const result = stock.asOriginal()
+  stock.delete()
+  return result
+}
+
+// Ellipsoidal spoon envelope. The smaller void leaves a layer of seed-bearing pulp.
+export function pumpkinCore(api: ManifoldToplevel, empty = false) {
+  const ball = api.Manifold.sphere(1, 40)
+  const core = empty ? ball.scale([35, 22, 35]) : ball.scale([45, 29, 45])
+  ball.delete()
+  return core
+}
+export function pumpkinStock(api: ManifoldToplevel, f: Food) {
+  const whole = f.id === 'pumpkinWhole'
+  // The hard stem is already removed. The depressed ends and lobes remain.
+  const profile = [
+    [-46, 3],
+    [-48, 10],
+    [-53, 18],
+    [-56, 29],
+    [-55, 39],
+    [-51, 48],
+    [-44, 57],
+    [-34, 65],
+    [-22, 70],
+    [-9, 73],
+    [0, 74],
+    [13, 73],
+    [25, 70],
+    [36, 65],
+    [45, 57],
+    [52, 45],
+    [55, 34],
+    [55, 23],
+    [52, 12],
+    [50, 3],
+  ]
+  const outer = sweep(api, profile.length, 80, (i, a) => {
+    const [x, r] = profile[i]
+    const groove = (0.5 - 0.5 * Math.cos(a * 10 + 0.3)) ** 2
+    const radius = r * (1.03 - 0.108 * groove + 0.009 * Math.sin(a * 5))
+    return [radius * Math.cos(a), -x, radius * Math.sin(a)]
+  })
+  const core = pumpkinCore(api, whole)
+  let stock = outer.subtract(core)
+  outer.delete()
+  core.delete()
+  if (!whole) {
+    // The prepared half and single slice both rest on a longitudinal face.
+    const turned = stock.rotate(0, 0, 90)
+    const resting = turned.rotate(90, 0, 0)
+    const half = resting.trimByPlane([0, 1, 0], 0)
+    resting.delete()
+    turned.delete()
+    stock.delete()
+    stock = half
+    if (f.id === 'pumpkin') {
+      for (const side of [-1, 1]) {
+        const slice = stock.trimByPlane([0, 0, side], -14)
+        stock.delete()
+        stock = slice
+      }
+    }
+  }
+  const result = stock.asOriginal()
+  stock.delete()
+  return result
+}
+
+export function celeryRib(api: ManifoldToplevel, f: Food) {
   const stock = sweep(
     api,
     23,
     48,
     (i, a) => {
       const t = i / 22,
-        x = f.length * (t - 0.5)
-      const w = Math.sin(a),
+        x = f.length * (t - 0.5),
+        w = Math.sin(a),
         v = Math.cos(a)
-      if (celery) {
-        const width = f.diameter * 0.5 * (1.2 - 0.48 * t)
-        const rib = 0.34 * Math.cos(w * 19.6 + 0.33 * t)
-        return [x, width * (0.61 * w * w + 0.26 * v) + rib, width * w + 1.1 * Math.sin(5 * t)]
-      }
-      const theta = 0.77 * w
-      const radius =
-        33.5 - 12.6 * Math.sign(v) * Math.abs(v) ** 0.16 + 1.5 * Math.cos(9 * theta + 1.4 * t)
-      return [x, 32 - radius * Math.cos(theta), radius * Math.sin(theta)]
+      const width = f.diameter * 0.5 * (1.2 - 0.48 * t)
+      const rib = 0.34 * Math.cos(w * 19.6 + 0.33 * t)
+      return [x, width * (0.61 * w * w + 0.26 * v) + rib, width * w + 1.1 * Math.sin(5 * t)]
     },
     false,
     true,

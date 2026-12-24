@@ -384,11 +384,33 @@ export function foodMaterial(f: Food, skin: boolean) {
          : ''
      }
      ${
-       id === 'pumpkin'
+       id.startsWith('pumpkin')
          ? `
-       float outer=length(vec2(32.-p.y,p.z))-1.5*cos(9.*atan(p.z,32.-p.y)+1.4*along);
-       vec3 peel=mix(vec3(.033,.105,.012),vec3(.213,.295,.032),noise2(p.xz*.31));
-       diffuseColor.rgb=mix(vec3(.98,.435,.036)*(.93+fleck*.095),peel,smoothstep(43.,44.5,outer));`
+       vec3 q=${id === 'pumpkinWhole' ? 'vec3(-p.y,p.x,p.z)' : 'vec3(p.x,p.z,-p.y)'};
+       float core=length(q/vec3(29.,45.,45.));
+       float az=atan(q.z,q.y);
+       float ribs=pow(.5-.5*cos(10.*az+.3),2.);
+       float shell=length(vec2(q.x/56.,length(q.yz)/(74.*(1.03-.108*ribs))));
+       float mottling = noise2(vec2(az*28.,q.x*.19))*.66+fleck*.34;
+       vec3 peel=mix(vec3(.014,.062,.024),vec3(.14,.224,.071),smoothstep(.46,.88,mottling));
+       peel*=(1.-.29*ribs)*(.82+.24*line);
+       if(length(q.yz)<8. && q.x< -44.)peel=mix(vec3(.27,.135,.053),vec3(.61,.47,.23),fleck);
+       vec3 flesh=vec3(.98,.43,.035)*(.92+.09*fleck);
+       float rind=max(smoothstep(.958,.994,shell),step(44.,abs(q.x))*(1.-smoothstep(6.,12.,length(q.yz))));
+       ${skin && id === 'pumpkinWhole' ? 'if(core>1.05)rind=1.;' : ''}
+       diffuseColor.rgb=mix(flesh,peel,rind);
+       ${
+         id === 'pumpkinWhole'
+           ? `
+         vec2 grid=vec2(az*4.2,q.x*.128);
+         grid.x+=.41*floor(grid.y)+.33*noise2(q.xy*.2);
+         grid.y+=.45*noise2(q.yz*.21);
+         float seed=1.-smoothstep(.24,.39,length((fract(grid)-.5)*vec2(1.32,.84)));
+         vec3 pulp=mix(vec3(.62,.196,.018)*(.62+.5*fleck),vec3(.96,.794,.404),seed);
+         diffuseColor.rgb=mix(diffuseColor.rgb,pulp,1.-smoothstep(.955,1.,core));`
+           : ''
+       }
+       `
          : ''
      }
      ${
@@ -400,19 +422,27 @@ export function foodMaterial(f: Food, skin: boolean) {
          : ''
      }
      ${
-       id === 'winter'
+       id.startsWith('winter')
          ? `
-       float r=length(p.xz);
-       float pulp=1.-smoothstep(22.,26.,r+noise2(p.xz*.31)*2.);
+       vec3 wp=${id === 'winterWhole' ? 'vec3(p.x,-p.z,p.y)' : 'p'};
+       float r=length(wp.xz);
+       float pulp=1.-smoothstep(22.,26.,r+noise2(wp.xz*.31)*2.+max(0.,abs(wp.y)-65.)*.73);
        vec3 winter=mix(vec3(.92,.936,.746),vec3(.587,.801,.337),smoothstep(62.,75.,r));
-       vec2 grain=vec2(atan(p.z,p.x)*2.33+.25*noise2(p.xz*.22),r*.15);
+       vec2 grain=vec2(atan(wp.z,wp.x)*2.33+.25*noise2(wp.xz*.22),r*.15);
        grain.x+=.42*floor(grain.y);
        float seed=(1.-smoothstep(.28,.4,length((fract(grain)-.5)*vec2(1.4,.89))))*step(8.,r);
        vec3 fibres=mix(vec3(.72,.65,.39),vec3(.98,.83,.46),seed);
-       fibres*=.76+.28*noise2(p.xz*.47);
+       fibres*=.76+.28*noise2(wp.xz*.47);
        winter=mix(winter,fibres,pulp);
        vec3 rind=vec3(.032,.126,.043)*(.6+.9*noise2(p.xz*.43+p.y*.1))+.085*smoothstep(.57,.9,fleck);
-       diffuseColor.rgb=mix(winter,rind,smoothstep(73.,74.5,r));`
+       diffuseColor.rgb=mix(winter,rind,smoothstep(73.,74.5,r));
+       ${
+         skin && id === 'winterWhole'
+           ? `
+         diffuseColor.rgb=mix(rind,vec3(.39,.565,.328),.15+.47*noise2(p.xy*.091+p.z*.073)+.14*fleck);
+         if(r<5.)diffuseColor.rgb=vec3(.24,.173,.058);`
+           : ''
+       }`
          : ''
      }
      ${

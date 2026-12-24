@@ -32,6 +32,15 @@ const method = (
   alias,
 })
 export const methods: Record<string, Method> = {
+  thickRound: method(
+    '厚圆片',
+    1,
+    '沿瓜身等距横切，保留瓜皮和籽瓤。厚片可平放后继续分瓣。',
+    '片厚 28 mm',
+    '两端会自然变窄，另放。下刀前先确认瓜身不会滚动。',
+    'https://www.daichi-keats.jp/wax-gourd-preparation/',
+    '横切厚片 冬瓜片',
+  ),
   kingPlank: method(
     '纵切长片',
     1,

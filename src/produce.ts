@@ -1,5 +1,7 @@
 import {
-  curvedSection,
+  celeryRib,
+  pumpkinStock,
+  winterStock,
   greenOnion,
   kingOyster,
   flatLeaf,
@@ -107,16 +109,9 @@ export function model(api: ManifoldToplevel, f: Food): Manifold {
   if (['napaHead', 'napaHalf', 'cabbage'].includes(id)) return cabbageHead(api, f)
   if (id === 'pepper' || id === 'bell') return wholePepper(api, f)
   if (id === 'scallion' || id === 'leek') return greenOnion(api, f)
-  if (id === 'pumpkin' || id === 'celery') return curvedSection(api, f)
-  if (id === 'winter') {
-    // A thick crosswise market slice rests on the cut face.
-    const disk = M.cylinder(28, L / 2, L / 2, 96, true)
-    const flat = disk.rotate(90, 0, 0)
-    const result = flat.asOriginal()
-    flat.delete()
-    disk.delete()
-    return result
-  }
+  if (id === 'celery') return celeryRib(api, f)
+  if (id.startsWith('pumpkin')) return pumpkinStock(api, f)
+  if (id.startsWith('winter')) return winterStock(api, f)
   if (id === 'shanghai') return shanghaiBokChoy(api, f)
   if (['broccoli', 'cauliflower'].includes(id)) return floretModel(api)
   const r = D / 2,
@@ -558,8 +553,8 @@ const leafy = '叶菜类'
 foods.push(
   item(
     'winter',
-    '冬瓜',
-    'Winter melon',
+    '冬瓜·单片',
+    'Melon round',
     fruit,
     156,
     156,
@@ -570,17 +565,69 @@ foods.push(
     'chunk thin dice',
   ),
   item(
+    'winterHalf',
+    '冬瓜·半片',
+    'Half round',
+    fruit,
+    156,
+    156,
+    '427036',
+    'f0f5da',
+    '半圆形厚片保留外皮和中心的籽瓤。',
+    '取厚约 28 mm 的半片冬瓜，宽面朝下，沿直边中点再分瓣。',
+    'chunk thin dice',
+  ),
+  item(
+    'winterWhole',
+    '冬瓜·整个',
+    'Winter melon',
+    fruit,
+    156,
+    212,
+    '427036',
+    'f0f5da',
+    '整瓜从中央向两头收窄，绿色瓜皮外有一层浅色蜡粉。',
+    '选择能稳定放在板上的小冬瓜，洗净擦干。瓜太大或容易滚动时可直接选单片。',
+    'chunk thin dice thickRound',
+  ),
+  item(
     'pumpkin',
-    '南瓜',
+    '南瓜·单片',
+    'Squash slice',
+    fruit,
+    112,
+    28,
+    '507233',
+    'ffb626',
+    '去瓤后纵切的南瓜片呈拱形，外圈保留薄绿皮。',
+    '取厚约 28 mm 的去瓤南瓜片，大切面朝下。示例保留可食用的薄皮。',
+    'chunk thin dice',
+  ),
+  item(
+    'pumpkinHalf',
+    '南瓜·半个',
+    'Half pumpkin',
+    fruit,
+    112,
+    152,
+    '507233',
+    'ffb626',
+    '半个南瓜已去籽瓤，内侧有凹腔。',
+    '将去瓤的半个南瓜切面朝下，放稳后再分片。示例保留可食用的薄皮。',
+    'chunk thin dice',
+  ),
+  item(
+    'pumpkinWhole',
+    '南瓜·整个',
     'Pumpkin',
     fruit,
-    107,
-    66,
-    'e8a535',
+    152,
+    152,
+    '507233',
     'ffb626',
-    '纵向筋纹让外缘起伏，中心瓜瓤已去除。',
-    '取一瓣已去籽去瓤的南瓜，选择能放稳的平面。瓜皮太硬时请勿强压。',
-    'chunk thin dice',
+    '小型绿皮南瓜有纵向棱沟，橙黄色瓜肉包住中央的籽瓤。',
+    '洗净擦干，先去硬蒂，沿平稳的一面放好。瓜皮过硬时不要强压，可改用已分切的南瓜。',
+    'chunk thin dice half quarter',
   ),
   item(
     'bok',

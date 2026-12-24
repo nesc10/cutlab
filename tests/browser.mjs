@@ -369,6 +369,27 @@ for (const engine of [chromium, webkit, firefox]) {
         if (name === '小葱' && i === 0) await shot('scallion-rings', true)
       }
     }
+    for (const [name, half] of [
+      ['冬瓜', '半片'],
+      ['南瓜', '半个'],
+    ]) {
+      await ingredient(name + '·单片')
+      await click('切丁')
+      await ready()
+      for (const form of ['整个', half, '单片']) {
+        await page.locator('.forms').getByRole('button', { name: form, exact: true }).click()
+        await ready()
+        assert.equal(await page.locator('h1').innerText(), '切丁')
+        assert.equal(await page.locator('.forms [aria-pressed=true]').innerText(), form)
+        assert.ok((await page.locator('.food.chosen').innerText()).includes(name + '·' + form))
+        assert.equal(await at(), 0)
+        await shot(name + '-' + form)
+        if (form === '整个') {
+          await seek(3.65)
+          await shot(name + '-open', true)
+        }
+      }
+    }
     await ingredient('杏鲍菇')
     assert.equal(await page.locator('h1').innerText(), '纵切长片')
     await shot('king')
@@ -384,7 +405,7 @@ for (const engine of [chromium, webkit, firefox]) {
     await ready()
     await seek(500)
     await shot('napa-pieces', true)
-    await click('取半颗')
+    await click('半颗')
     await ready()
     assert.equal(await page.locator('h1').innerText(), '留根切块')
     await seek(0.82)
@@ -392,7 +413,7 @@ for (const engine of [chromium, webkit, firefox]) {
     await shot('napa-half')
     await seek(500)
     await shot('napa-half-result', true)
-    await click('整颗纵剖')
+    await click('整颗')
     await ready()
     await seek(500)
     await shot('napa-head')
@@ -401,7 +422,7 @@ for (const engine of [chromium, webkit, firefox]) {
     await seek(500)
     assert.match(await page.locator('.step.now').innerText(), /查看成品/)
     await page.setViewportSize({ width: 390, height: 844 })
-    await click('逐叶掰下')
+    await click('单叶')
     await ready()
     await click('分步教学')
     assert.match(await page.locator('.step.now').innerText(), /找准梗叶交界/)

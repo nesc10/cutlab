@@ -307,7 +307,9 @@ export function createViewer(container: HTMLElement) {
       compare = inspect === 'compare'
     // Bring the blade into view during first alignment, without a separate pre-roll.
     const entry =
-      !preview && i === 0 && ['pepper', 'bell', 'winter', 'leek', 'scallion'].includes(f.id)
+      !preview &&
+      i === 0 &&
+      (f.name.includes('·') || ['pepper', 'bell', 'leek', 'scallion'].includes(f.id))
         ? smooth(t / 0.25)
         : 1
     const ready = !!s && !finish && entry > 0
@@ -323,9 +325,13 @@ export function createViewer(container: HTMLElement) {
     const angle = (s?.angle ?? 90) * deg
     const at = s?.at ?? 0
     const thin = ['napa', 'bok', 'spinach', 'napaHalf'].includes(f.id)
-    const winter = f.id === 'winter'
-    const height = winter
-      ? Math.max(62, Math.abs(Math.sin(rr)) * f.diameter + 38)
+    const gourd = f.id.startsWith('winter') || f.id.startsWith('pumpkin')
+    const height = gourd
+      ? Math.max(
+          ...(s?.before ?? [0]).map(
+            (id) => bounds(pieces[id], rr).floor + bounds(pieces[id], rr + Math.PI).floor,
+          ),
+        ) + 28
       : f.meat
         ? f.meat.thickness + 25
         : thin
@@ -336,7 +342,7 @@ export function createViewer(container: HTMLElement) {
     guidance.position.copy(point)
     guidance.rotation.y = -angle
     plane.visible = border.visible = g.切割面 && !split && (!prior || t >= 0.24)
-    guidance.scale.x = winter ? 1.48 : angle === 0 ? Math.max(1, (f.length - root) / 110) : 1
+    guidance.scale.x = gourd ? 1.48 : angle === 0 ? Math.max(1, (f.length - root) / 110) : 1
     plane.scale.y = height / 60
     plane.position.y = height / 2
     border.scale.y = height / 60
@@ -353,12 +359,18 @@ export function createViewer(container: HTMLElement) {
       : point.clone()
     const tilt = from ? T.MathUtils.lerp(from.angle * deg, angle, transition) : angle
     blade.rotation.y = -tilt
-    blade.scale.x = angle === 0 ? (root ? (f.length - root) / 174 : Math.max(1, f.length / 165)) : 1
+    blade.scale.x = gourd
+      ? 1.06
+      : angle === 0
+        ? root
+          ? (f.length - root) / 174
+          : Math.max(1, f.length / 165)
+        : 1
     blade.position
       .copy(mid)
       .add(
         new V(Math.cos(tilt), 0, Math.sin(tilt)).multiplyScalar(
-          angle === 0 || winter ? 0 : gaps[i]?.lanes.size ? -6 : -32,
+          angle === 0 || gourd ? 0 : gaps[i]?.lanes.size ? -6 : -32,
         ),
       )
     blade.position.y = height * (1 - state.down) + (s?.clearance ?? 0) * state.down + 0.05
@@ -406,7 +418,11 @@ export function createViewer(container: HTMLElement) {
         crown.rotation.x = r
       }
     }
-    let width = winter ? 478 : 459 + Math.max(0, f.diameter - 50) * 1.4
+    let width = gourd
+      ? f.id === 'winterWhole' || f.id === 'pumpkinWhole'
+        ? 568
+        : 478
+      : 459 + Math.max(0, f.diameter - 50) * 1.4
     const boardDepth = pack.depth + (compare ? f.diameter + 16 : 0)
     const ease = compare ? 1 : finish && !preview ? arrange : 0
     wood.scale.x = 1 + Math.max(0, (pack.width + 24) / 340 - 1) * ease
@@ -477,7 +493,8 @@ export function createViewer(container: HTMLElement) {
           pos.z += (prior.angle === 0 ? 1 : -Math.cos(prior.angle * deg)) * residual
         }
         if (s.looseCore === id) {
-          pos.x = -42 * smooth((t - 0.78) / 0.22)
+          if (f.id === 'pumpkinWhole') pos.z += 60 * smooth((t - 0.78) / 0.22)
+          else pos.x = -42 * smooth((t - 0.78) / 0.22)
         } else if (saved || released) {
           const dest = pack.saved.get(id) ?? new V(0, floor, -73)
           const q = saved ? 1 : portion
@@ -487,6 +504,7 @@ export function createViewer(container: HTMLElement) {
           r *= 1 - q
         } else if (removed) {
           const distance = (positive ? 1 : -1) * (s.looseCore ? 80 : 54) * portion
+          if (f.id === 'pumpkinWhole' && s.looseCore) pos.x += 128 * smooth((t - 0.6) / 0.26)
           pos.x += Math.sin(angle) * distance
           pos.z += (angle === 0 ? 1 : -Math.cos(angle)) * distance
         }

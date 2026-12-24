@@ -1,4 +1,5 @@
 import type { ManifoldToplevel, Manifold, Vec3, Box } from 'manifold-3d'
+import { pumpkinCore } from './botanical.ts'
 import { model, deg, type Food } from './produce.ts'
 
 export type Piece = {
@@ -380,8 +381,26 @@ export function buildLesson(
           step,
         )
       }
-    } else if (f.id === 'winter') {
-      cross(0, 45, '瓜片对半分', '让厚片平贴砧板，经过中心对半切，留一半另切。', 'plus')
+    } else if (cut === 'thickRound') {
+      along(70, 0, '切下圆头', '将整瓜横放在稳定的一面上，从一侧切下弧形瓜头，另留。', 'minus')
+      for (let at = 42; at >= -42; at -= 28)
+        along(at, 0, '横切厚圆片', '垂直瓜身，每隔 28 mm 横切。切下的瓜片另放。', 'both', 28)
+      along(-70, 0, '分出末片', '切出最后一片，另一端瓜头另留。', 'plus', 28)
+    } else if (f.id.startsWith('winter')) {
+      const flat = f.id === 'winterWhole' ? 90 : 0
+      if (flat) {
+        along(
+          14,
+          0,
+          '横切整瓜',
+          '先把小冬瓜横放稳，垂直瓜身在靠近中间的位置下刀。留一边继续切。',
+          'minus',
+        )
+        along(-14, 0, '取一片厚瓜片', '向内量 28 mm，平行切下完整厚片。其余两段另用。', 'plus', 28)
+        roll = flat
+      }
+      if (f.id !== 'winterHalf')
+        cross(0, 45, '瓜片对半分', '让厚片平贴砧板，经过中心对半切，留一半另切。', 'plus')
       cross(
         0,
         135,
@@ -403,21 +422,108 @@ export function buildLesson(
         for (let x = 66; x > 27; x -= 3)
           cross(x, 90, '平行切薄片', '从外缘往里平行切片，保持约 3 mm 片厚。', 'both', 3)
       } else if (cut === 'dice') {
-        along(0, 90, '厚片分层', '将去皮去瓤的瓜瓣放稳，沿厚度中线分两层。')
+        along(0, flat + 90, '厚片分层', '将去皮去瓤的瓜瓣放稳，沿厚度中线分两层。')
         for (let at = 45; at >= -39; at -= 14)
-          along(at, 0, '平放切条', '把两层分别放平，按 14 mm 间距切条。', 'both', 14)
+          along(at, flat, '平放切条', '把两层分别放平，按 14 mm 间距切条。', 'both', 14)
         for (const x of [55, 41])
           cross(x, 90, '转向切丁', '把瓜条排齐，垂直长边切丁。边缘保留斜面。', 'both', 14)
       } else {
         for (const z of [16, -16])
           along(
             z,
-            0,
+            flat,
             '等距切段',
             '瓜瓣平放，沿宽度分段。两侧保留弧边，中央一段宽约 32 mm。',
             'both',
             32,
           )
+      }
+    } else if (f.id.startsWith('pumpkin')) {
+      if (cut === 'half' || cut === 'quarter') {
+        along(0, 0, '沿蒂窝纵剖', '先去硬蒂，把瓜放稳。沿蒂窝到底部的连线纵剖，露出籽瓤。')
+        if (cut === 'quarter') {
+          roll = 90
+          cross(0, 90, '切面贴板再分', '每次放稳半个瓜，沿中央再纵分。分好后用勺刮净籽瓤。')
+        }
+      } else {
+        const whole = f.id === 'pumpkinWhole'
+        const flat = whole ? 90 : 0
+        if (whole) {
+          along(
+            0,
+            0,
+            '纵剖整瓜，挖去籽瓤',
+            '先去硬蒂，放稳后沿蒂窝纵剖。放下刀，用勺刮去半个瓜里的籽和丝瓤，其余半个另用。',
+            'minus',
+          )
+          // Split the actual cut half with the spoon envelope and keep both outputs.
+          const half = solids.get(active[0])!
+          const spoon = pumpkinCore(api)
+          const [pulp, clean] = half.split(spoon)
+          spoon.delete()
+          half.delete()
+          solids.delete(active[0])
+          const core = register(pulp),
+            wall = register(clean)
+          const first = strokes[0]
+          active = [wall]
+          first.minus = [wall, core]
+          first.looseCore = core
+          first.removed.push(core)
+          waste.push(core)
+          time += 1.35
+          first.end = time
+        }
+        // The intact squash starts upright. After tipping the cut half down,
+        // its stem axis runs across the board. Prepared portions start lengthwise.
+        roll = flat
+        const lengthwise = (
+          at: number,
+          label: string,
+          tip: string,
+          keep: Keep = 'both',
+          pitch?: number,
+        ) =>
+          whole ? cross(at, 90, label, tip, keep, pitch) : along(at, 0, label, tip, keep, pitch)
+        const across = (at: number, label: string, tip: string, pitch: number) =>
+          whole
+            ? along(at, 90, label, tip, 'both', pitch)
+            : cross(at, 90, label, tip, 'both', pitch)
+        if (f.id !== 'pumpkin') {
+          lengthwise(
+            14,
+            '纵切半瓜',
+            '用去瓤后的半个南瓜，切面贴板。顺着蒂窝到底部的方向纵切。',
+            'minus',
+          )
+          lengthwise(
+            -14,
+            '切下厚片',
+            '平行再切一刀，取一片厚约 28 mm 的南瓜。两侧可分别继续切。',
+            'plus',
+            28,
+          )
+        }
+        if (cut === 'dice') {
+          lengthwise(0, '厚片分层', '厚片切面贴板，沿厚度平分为两片。')
+          for (let at = 70; at >= 14; at -= 14)
+            along(
+              at,
+              flat + 90,
+              '切成宽条',
+              '将两片分别放平，每隔 14 mm 下刀，弧形边料一并保留。',
+              'both',
+              14,
+            )
+          for (let at = 42; at >= -42; at -= 14)
+            across(at, '横切成丁', '分批排齐瓜条，垂直长边每隔 14 mm 切丁。', 14)
+        } else if (cut === 'thin') {
+          for (let at = 53; at >= -52; at -= 3)
+            across(at, '横切薄片', '将南瓜片放稳，垂直长边每隔 3 mm 切一片。遇到硬皮不要强压。', 3)
+        } else {
+          for (const at of [32, 0, -32])
+            across(at, '横切分段', '南瓜片平放后横切，中间段相隔 32 mm，两端稍短。', 32)
+        }
       }
     } else if (f.id === 'pepper' || f.id === 'bell') {
       if (cut === 'half' || cut === 'quarter') {

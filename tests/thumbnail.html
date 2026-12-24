@@ -35,7 +35,10 @@
         else group.rotation.z = f.id === 'carrot' ? -0.68 : 0.48
         if (f.meat || ['napa', 'napaHalf', 'bok', 'spinach'].includes(f.id)) group.rotation.x = 0.83
         if (f.id === 'napaHead') group.rotation.z = 1.24
-        if (f.id === 'winter') group.rotation.set(0.88, 0, 0)
+        if (f.id.startsWith('winter')) group.rotation.set(0.88, 0, 0)
+        if (f.id === 'winterWhole') group.rotation.set(0.38, 1.18, 0)
+        if (f.id.startsWith('pumpkin')) group.rotation.set(0.32, -0.2, 0.12)
+        if (f.id === 'pumpkinWhole') group.rotation.set(0.11, 0, 0)
         if (f.id === 'leek' || f.id === 'scallion') group.rotation.set(0.76, 0, 0.68)
         if (f.id === 'bell' || f.id === 'pepper') group.rotation.z = -1.27
         if (['lotus', 'pepper', 'bell'].includes(f.id)) group.rotation.y = 0.55

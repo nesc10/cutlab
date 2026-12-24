@@ -694,6 +694,7 @@ article > header {
   margin-top: 17px;
 }
 .chips.forms {
+  grid-template-columns: repeat(var(--forms), minmax(0, 1fr));
   margin: 0 0 14px;
 }
 .chips button,

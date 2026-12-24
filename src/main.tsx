@@ -99,9 +99,9 @@ function Thumb({ food }: { food: Food }) {
 const modes = ['自动演示', '分步教学', '自由观察'] as const
 type Mode = (typeof modes)[number]
 const foodKeywords = (f: Food) =>
-  [f.name, f.en, f.meat?.aliases, f.category].join(' ').toLowerCase()
+  [f.name, f.name.replace('·', ''), f.en, f.meat?.aliases, f.category].join(' ').toLowerCase()
 const categories = ['全部食材', ...new Set(foods.map((f) => f.category))]
-const napaForms = foods.filter((f) => f.id.startsWith('napa'))
+const ingredientName = (f: Food) => f.name.split('·')[0]
 const keyFor = (f: Food, c: string) => f.id + '-' + c
 const lessons = foods.flatMap((f) => f.cuts.map((c) => ({ f, c, key: keyFor(f, c) })))
 const speeds = [0.25, 0.5, 1, 1.5, 2]
@@ -313,7 +313,7 @@ function App() {
     <>
       <header className="section-title">
         <h2>食材库</h2>
-        <span className="count">{foods.length}</span>
+        <span className="count">{foods.length} 种形态</span>
       </header>
       <label className="search">
         <Search />
@@ -625,6 +625,9 @@ function App() {
       {methods[c].name}
     </button>
   )
+  const forms = food.name.includes('·')
+    ? foods.filter((f) => ingredientName(f) === ingredientName(food))
+    : []
   const lessonPanel = (
     <>
       <div className="cut-section">
@@ -642,16 +645,21 @@ function App() {
       </div>
       <div className="right-scroll">
         <div className="method">
-          {napaForms.includes(food) && (
-            <div className="chips forms" role="group" aria-label="白菜备料方式">
-              {napaForms.map((f) => (
+          {forms.length > 1 && (
+            <div
+              className="chips forms"
+              style={{ '--forms': forms.length } as CSSProperties}
+              role="group"
+              aria-label={ingredientName(food) + '起始形态'}
+            >
+              {forms.map((f) => (
                 <button
                   key={f.id}
                   aria-pressed={food === f}
                   className={food === f ? 'on' : ''}
-                  onClick={() => select(f)}
+                  onClick={() => select(f, f.cuts.includes(cut) ? cut : f.cuts[0])}
                 >
-                  {f.id === 'napa' ? '逐叶掰下' : f.id === 'napaHalf' ? '取半颗' : '整颗纵剖'}
+                  {f.name.split('·')[1]}
                 </button>
               ))}
             </div>

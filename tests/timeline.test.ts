@@ -228,3 +228,58 @@ test('dicing preserves lateral spacing without changing the transverse cut plane
     }
   }
 })
+
+test('whole gourds yield the same intermediate portions as the shorter starts', () => {
+  function load(id: string, cut = 'chunk') {
+    return buildLesson(
+      api,
+      foods.find((f) => f.id === id)!,
+      cut,
+    )
+  }
+  function matchVolume(a: number, b: number) {
+    assert.ok(Math.abs(a / b - 1) < 1e-6)
+  }
+  for (const kind of ['winter', 'pumpkin']) {
+    const whole = load(kind + 'Whole')
+    const half = load(kind + 'Half')
+    const slice = load(kind)
+    const volumeAt = (i: number) => whole.pieces[whole.strokes[i].before[0]].volume
+    matchVolume(volumeAt(kind === 'winter' ? 2 : 3), slice.pieces[0].volume)
+    matchVolume(volumeAt(kind === 'winter' ? 3 : 1), half.pieces[0].volume)
+    if (kind === 'pumpkin') {
+      const first = whole.strokes[0]
+      assert.ok(first.looseCore && whole.waste.includes(first.looseCore))
+      matchVolume(
+        volumeAt(1) + whole.pieces[first.looseCore].volume,
+        whole.pieces[first.parents[0][2]].volume,
+      )
+      assert.equal(load('pumpkinWhole', 'half').results.length, 2)
+      assert.equal(load('pumpkinWhole', 'quarter').results.length, 4)
+    }
+    for (const cut of ['chunk', 'thin', 'dice']) {
+      for (const l of [load(kind + 'Whole', cut), load(kind + 'Half', cut), load(kind, cut)]) {
+        const volume = l.results.reduce((sum, id) => sum + l.pieces[id].volume, 0)
+        matchVolume(
+          volume,
+          whole.results.reduce((sum, id) => sum + whole.pieces[id].volume, 0),
+        )
+        if (cut === 'dice')
+          assert.ok(
+            l.results.some((id) =>
+              l.pieces[id].box.max.every(
+                (v, i) => Math.abs(v - l.pieces[id].box.min[i] - 14) < 0.001,
+              ),
+            ),
+          )
+      }
+    }
+  }
+  const rounds = load('winterWhole', 'thickRound')
+  assert.equal(rounds.waste.length, 2)
+  assert.equal(rounds.results.length, 5)
+  for (const id of rounds.results) {
+    const { min, max } = rounds.pieces[id].box
+    assert.ok(Math.abs(max[2] - min[2] - 28) < 1e-8)
+  }
+})
