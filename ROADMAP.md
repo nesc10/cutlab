@@ -5,7 +5,7 @@
 |0 Research|Product review, culinary cross-checks and technical comparison|Revisit the unavailable Chinese reference if restored|
 |1 Geometry|Linked plane cuts, through-holes and cumulative transforms|Additional analytic checks for complex anatomy|
 |2 Interactive Web|Six root vegetables, player, guides, layouts, presets and teaching modes|Physical device accessibility review|
-|3 Catalog|39 ingredients, 41 preparation entries, 36 method entries and 190 computed pairings with search|Professional culinary review and region-specific alternatives|
+|3 Catalog|39 ingredients, 70 preparation entries, 39 method entries and 271 computed pairings with search|Professional culinary review and region-specific alternatives|
 |4 Advanced|Independent manual lab, undo and redo, depth-limited cucumber cuts, local history and bookmarks|More prep operations and nonvertical scoring|
 |5 Release|Static Web build, evidence, tests, code-only assets and packaging|Sustained hardware performance and wider device matrix|
 
