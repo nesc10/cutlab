@@ -158,13 +158,19 @@ function App() {
   const { steps } = player
   const active = steps.findLastIndex((s) => time >= s.at)
   const panel = useRef<HTMLDialogElement>(null)
+  const sidebar = useRef<HTMLElement>(null)
   useEffect(() => {
     if (dialog) {
       panel.current?.showModal()
+      if (dialog === '食材库')
+        panel.current?.querySelector('.food.chosen')?.scrollIntoView({ block: 'center' })
       play(false)
       open('')
     } else panel.current?.close()
   }, [dialog])
+  useEffect(() => {
+    sidebar.current?.querySelector('.food.chosen')?.scrollIntoView({ block: 'nearest' })
+  }, [food])
   useEffect(() => {
     if (l && !lab) {
       const items = [key, ...read('history').filter((e) => e !== key)].slice(0, 20)
@@ -184,7 +190,13 @@ function App() {
     save(next)
     write('saved', next)
   }
+  function revealIngredient(f: Food) {
+    if (list.includes(f)) return
+    search('')
+    filter(categories[0])
+  }
   function browse(name: string) {
+    if (name === '食材库') revealIngredient(food)
     lookup('')
     show(name)
   }
@@ -194,6 +206,7 @@ function App() {
     setManual({ angle: 45, turn: 0, at: initialPosition(f) })
   }
   function select(f: Food, c = f.cuts[0], keepLab = false) {
+    revealIngredient(f)
     choose(f)
     method(c)
     play(false)
@@ -303,6 +316,7 @@ function App() {
           <button
             key={f.id}
             className={'food ' + (f === food ? 'chosen' : '')}
+            aria-current={f === food}
             onClick={() => select(f, f.cuts[0], lab)}
           >
             <Thumb food={f} />
@@ -783,7 +797,9 @@ function App() {
         </div>
       </header>
       <main>
-        <aside className="left">{controls}</aside>
+        <aside className="left" ref={sidebar}>
+          {controls}
+        </aside>
         <div className="mobile-select">
           <button onClick={() => browse('食材库')}>
             <Thumb food={food} />

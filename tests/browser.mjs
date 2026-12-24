@@ -333,6 +333,25 @@ for (const engine of [chromium, webkit, firefox]) {
     await check()
     await shot('mobile-napa')
     await click('自由观察')
+    const library = page.locator('.mobile-select button').first()
+    const selected = page.locator('dialog .food[aria-current="true"]')
+    await library.click()
+    await selected.waitFor()
+    assert.match(await selected.innerText(), /大白菜·单叶/)
+    assert.ok(
+      await selected.evaluate((b) => {
+        const row = b.getBoundingClientRect()
+        const list = b.parentElement.getBoundingClientRect()
+        return row.top >= list.top && row.bottom <= list.bottom && b.parentElement.scrollTop > 0
+      }),
+    )
+    await shot('mobile-library')
+    await page.locator('dialog input').fill('牛肉')
+    await click('关闭')
+    await library.click()
+    await selected.waitFor()
+    assert.match(await selected.innerText(), /大白菜·单叶/)
+    await click('关闭')
     await page.setViewportSize({ width: 1440, height: 900 })
     const category = page.getByLabel('食材分类')
     await category.selectOption('肉类')
