@@ -44,6 +44,20 @@ export function sample(lesson: Lesson, time: number) {
     arrange: smooth((time - duration + 2) / 1.35),
   }
 }
+export function lessonSteps(lesson: Lesson | undefined, prep: string) {
+  const steps = [{ at: 0, title: '准备食材', tip: prep }]
+  if (!lesson) return steps
+  for (const s of lesson.strokes) {
+    if (steps.at(-1)?.title !== s.label) steps.push({ at: s.start, title: s.label, tip: s.tip })
+  }
+  steps.push({
+    at: lesson.duration,
+    title: '查看成品',
+    tip: '旋转观察切面，比较中心和边缘的形状。',
+  })
+  return steps
+}
+
 export function stops(lesson: Lesson) {
   const result = [0, intro]
   for (const s of lesson.strokes) {

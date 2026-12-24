@@ -1423,6 +1423,11 @@ article .search {
 .learn-action {
   margin-top: 14px;
 }
+.learn-action small {
+  display: block;
+  color: var(--green);
+  margin-bottom: 8px;
+}
 @media (max-width: 960px) {
   .cue {
     bottom: 57px;

@@ -153,18 +153,8 @@ function App() {
     key = keyFor(food, cut)
   const current = methods[cut],
     saved = bookmarks.includes(key)
-  const steps = useMemo(() => {
-    const a = [{ at: 0, title: '准备食材', tip: food.prep }]
-    for (const s of l?.strokes ?? [])
-      if (a.at(-1)?.title !== s.label) a.push({ at: s.start, title: s.label, tip: s.tip })
-    a.push({
-      at: Math.max(0, total - 2),
-      title: '查看成品',
-      tip: '旋转观察切面，比较中心和边缘的形状。',
-    })
-    return a
-  }, [l, food, total])
-  const active = steps.reduce((idx, s, i) => (time + 0.00001 >= s.at ? i : idx), 0)
+  const { steps } = player
+  const active = steps.findLastIndex((s) => time >= s.at)
   const panel = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     if (dialog) {
@@ -220,6 +210,7 @@ function App() {
     play(false)
     inspectAs('live')
     open('')
+    if (m === modes[1]) page('刀法步骤')
     if (m === modes[0]) {
       if (time >= total) seek(0)
       play(true)
@@ -593,7 +584,11 @@ function App() {
           <>
             {mode === '分步教学' && (
               <div className="learn-action">
-                <button className="primary" onClick={playback}>
+                <small aria-live="polite">
+                  {active + 1} / {steps.length} · {steps[active].title}
+                  {steps[active + 1] && <> → {steps[active + 1].title}</>}
+                </small>
+                <button className="primary" disabled={busy || !l} onClick={playback}>
                   {playing ? '暂停' : time >= total ? '从头练习' : '继续下一步'}
                   <StepForward />
                 </button>
@@ -604,7 +599,7 @@ function App() {
                 <button
                   className={'step ' + (i === active ? 'now' : i < active ? 'past' : '')}
                   key={i}
-                  onClick={() => jump(i === steps.length - 1 ? total : s.at)}
+                  onClick={() => jump(s.at)}
                 >
                   <i>{i < active ? <Check /> : i + 1}</i>
                   <span>
@@ -629,7 +624,6 @@ function App() {
                 <p>{current.goal}</p>
                 <h4>避免误区</h4>
                 <p>{current.error}</p>
-                <p>下一步 · {steps[active + 1]?.title || '检查切面'}</p>
               </div>
             )}
             {inspectControls}
@@ -907,10 +901,13 @@ function App() {
                   max={total}
                   step=".01"
                   value={Math.min(time, total)}
-                  onChange={(e) => jump(Number(e.target.value))}
+                  onChange={(e) => {
+                    const t = Number(e.target.value)
+                    jump(total - t < 0.01 ? total : t)
+                  }}
                   style={{ '--progress': (time / (total || 1)) * 100 + '%' } as CSSProperties}
                 />
-                {steps.slice(1).map((s, i) => (
+                {steps.slice(1, -1).map((s, i) => (
                   <i key={i} style={{ left: (100 * s.at) / (total || 1) + '%' }} />
                 ))}
               </div>
@@ -1022,8 +1019,8 @@ function App() {
                 <BookOpenCheck /> 跟着练习
               </h4>
               <p>
-                分步教学在关键动作处暂停。空格播放或暂停，方向键逐步移动，配合 Shift 逐刀移动。按
-                Home 回到开头。
+                分步教学每次播放到目录中的下一步，同一步内的多刀会连续演示。空格播放或暂停，方向键切换步骤，配合
+                Shift 逐刀移动。按 Home 回到开头。
               </p>
               <h4>怎样读角度</h4>
               <p>

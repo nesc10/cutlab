@@ -134,9 +134,32 @@ for (const engine of [chromium, webkit, firefox]) {
     for (const rate of [0.25, 0.5, 1, 1.5, 2])
       await page.getByLabel('播放速度').selectOption(String(rate))
     await click('分步教学')
-    await click('播放')
-    await btn('播放').waitFor()
-    assert.ok(Math.abs((await at()) - 3.1) < 0.05)
+    await click('重新开始')
+    await click('继续下一步')
+    assert.equal(await at(), 2.4)
+    await click('继续下一步')
+    await page.waitForTimeout(330)
+    await page.locator('.learn-action button').click()
+    assert.ok((await at()) > 2.4 && (await at()) < 5.1)
+    for (const [target, title] of [
+      [5.1, '修去细尖'],
+      [7.8, '斜切第一块'],
+      [10.5, '滚动后再斜切'],
+      [21.3, '分匀最后两块'],
+      [26.9, '查看成品'],
+    ]) {
+      await click('继续下一步')
+      await btn('播放').waitFor({ timeout: 18000 })
+      assert.ok(Math.abs((await at()) - target) < 0.01)
+      assert.match(await page.locator('.step.now').innerText(), new RegExp(title))
+    }
+    await click('从头练习')
+    assert.equal(await at(), 0)
+    await click('下一步')
+    await click('下一步')
+    assert.equal(await at(), 5.1)
+    await click('上一步')
+    assert.equal(await at(), 2.4)
     await click('自由观察')
     for (const [id, t] of [
       ['preview', 8.6],

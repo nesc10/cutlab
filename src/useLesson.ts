@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Food } from './produce.ts'
 import type { Lesson, Manual } from './engine.ts'
-import { jump, stops } from './timeline.ts'
+import { jump, lessonSteps, stops } from './timeline.ts'
 import { unpackLesson } from './lessonFile.ts'
 import type { Viewer } from './viewer.ts'
 import type { Guides, Inspect } from './settings.ts'
@@ -29,6 +29,8 @@ export function useLesson(
   const cache = useRef<{ key: string; lesson: Lesson } | null>(null)
   const [busy, setBusy] = useState(true)
   const [retry, reload] = useState(0)
+  const steps = useMemo(() => lessonSteps(lesson, food.prep), [lesson, food.prep])
+  const chapters = useMemo(() => steps.map((s) => s.at), [steps])
   function seek(t: number) {
     clock.current = t
     setTime(t)
@@ -95,11 +97,17 @@ export function useLesson(
     play(false)
     const points = knife
       ? [0, ...lesson.strokes.map((s) => s.start), lesson.duration]
-      : stops(lesson)
+      : stepping
+        ? chapters
+        : stops(lesson)
     seek(jump(points, clock.current, by))
   }
   function toggle() {
     if (!lesson || busy) return
+    if (!playing && stepping && (clock.current < chapters[1] || clock.current >= lesson.duration)) {
+      seek(clock.current >= lesson.duration ? 0 : chapters[1])
+      return
+    }
     if (clock.current >= lesson.duration) seek(0)
     play(!playing)
   }
@@ -109,12 +117,17 @@ export function useLesson(
       view.current?.draw(clock.current, guides, inspect, piece, !playing ? preview : undefined)
     draw()
     if (!playing) return
-    const target = stepping ? jump(stops(lesson), clock.current, 1) : lesson.duration
+    const target = stepping
+      ? (chapters.find((at) => at > clock.current) ?? lesson.duration)
+      : lesson.duration
     let prev = performance.now(),
       last = prev,
       raf = 0
     function tick(now: number) {
-      clock.current = Math.min(target, clock.current + (Math.min(100, now - prev) * speed) / 1000)
+      clock.current = Math.min(
+        target,
+        clock.current + (Math.max(0, Math.min(100, now - prev)) * speed) / 1000,
+      )
       prev = now
       draw()
       if (clock.current >= target) {
@@ -140,6 +153,7 @@ export function useLesson(
     speed,
     loop,
     stepping,
+    chapters,
     guides,
     inspect,
     piece,
@@ -148,6 +162,7 @@ export function useLesson(
   ])
   return {
     host,
+    steps,
     view,
     lesson,
     busy,
