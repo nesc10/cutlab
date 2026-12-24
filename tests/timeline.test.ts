@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import Module from 'manifold-3d'
-import { buildLesson } from '../src/engine.ts'
+import { buildLesson, cutRange } from '../src/engine.ts'
 import { foods } from '../src/produce.ts'
 import { methods } from '../src/catalog.ts'
 import { sample, stops, jump, lessonSteps, separations } from '../src/timeline.ts'
@@ -192,6 +192,26 @@ test('manual turn variants produce distinct cuts without editing the standard le
   assert.equal(new Set(volumes).size, 4)
   assert.throws(() => buildLesson(api, foods[0], 'roll', [{ at: 200, angle: 90, turn: 0 }]))
   assert.equal(buildLesson(api, foods[0], 'roll').strokes[0].label, '切去根蒂')
+})
+
+test('trial range follows remaining stock, including accumulated rotation', () => {
+  const f = foods[0]
+  const first = { angle: 90, turn: 0, at: 18 }
+  const l = buildLesson(api, f, 'roll', [first])
+  assert.deepEqual(cutRange(l, 90, 90, f.length), { min: -91, max: 17 })
+  const second = { angle: 45, turn: 90, at: -18 }
+  const next = buildLesson(api, f, 'roll', [first, second])
+  const { min, max } = cutRange(next, 45, 0, f.length)
+  assert.equal(max, -19)
+  assert.ok(min < max)
+  assert.throws(
+    () => buildLesson(api, f, 'roll', [first, second, { ...second, turn: 0 }]),
+    /没有切开余料/,
+  )
+  assert.ok(
+    buildLesson(api, f, 'roll', [first, second, { ...second, turn: 0, at: max }]).strokes.length ===
+      3,
+  )
 })
 
 test('dicing preserves lateral spacing without changing the transverse cut plane', () => {

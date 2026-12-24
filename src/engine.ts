@@ -54,6 +54,27 @@ export function plane(angle: number, roll: number, at: number) {
   return { normal, offset: at * (angle === 0 ? 1 : Math.sin(a)) }
 }
 
+// Project the remaining solid onto the next cut normal in the same frame as split().
+export function cutRange(lesson: Lesson, angle: number, turn: number, length: number) {
+  const roll = (lesson.strokes.at(-1)?.roll ?? 0) + turn
+  const {
+    normal: [x, y, z],
+  } = plane(angle, roll, 0)
+  const v = lesson.pieces[lesson.results.at(-1)!].vertices
+  let lo = Infinity,
+    hi = -Infinity
+  for (let i = 0; i < v.length; i += 3) {
+    const at = (v[i] * x + v[i + 1] * y + v[i + 2] * z) / x
+    lo = Math.min(lo, at)
+    hi = Math.max(hi, at)
+  }
+  const limit = Math.floor(length / 2) - 1
+  return {
+    min: Math.max(-limit, Math.floor(lo + 0.00005) + 1),
+    max: Math.min(limit, Math.ceil(hi - 0.00005) - 1),
+  }
+}
+
 export function buildLesson(
   api: ManifoldToplevel,
   f: Food,
@@ -274,7 +295,7 @@ export function buildLesson(
             'save',
           )
         )
-          throw Error('切割面没有穿过余料，请调整落刀位置。')
+          throw Error('这一刀没有切开余料，请调整落刀位置或角度。')
       }
     } else if (f.meat) {
       const widths: Record<string, number> = {

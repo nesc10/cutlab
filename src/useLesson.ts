@@ -9,7 +9,7 @@ import type { Guides, Inspect } from './settings.ts'
 export function useLesson(
   food: Food,
   cut: string,
-  manual: Manual[] | undefined,
+  manual: { cuts: Manual[]; accept?: () => void } | undefined,
   stepping: boolean,
   inspect: Inspect,
   piece: number,
@@ -66,7 +66,8 @@ export function useLesson(
       if (controller.signal.aborted) return
       setBusy(false)
       setLesson(l)
-      if (!manual) cache.current = { key, lesson: l }
+      if (manual) manual.accept?.()
+      else cache.current = { key, lesson: l }
       view.current?.load(l, food)
       seek(manual ? l.duration : 0)
     }
@@ -79,7 +80,7 @@ export function useLesson(
       worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
       worker.onmessage = ({ data }) => (data.error ? failure(data.error) : receive(data.lesson))
       worker.onerror = () => failure('当前设备无法启动几何计算，请返回标准课程。')
-      worker.postMessage({ food, cut, manual, key })
+      worker.postMessage({ food, cut, manual: manual?.cuts, key })
     } else if (cache.current?.key === key) receive(cache.current.lesson)
     else
       fetch(import.meta.env.BASE_URL + 'lessons/' + key + '.bin', { signal: controller.signal })
@@ -166,6 +167,7 @@ export function useLesson(
     lesson,
     busy,
     error,
+    clearError: () => setError(''),
     unsupported,
     time,
     seek,

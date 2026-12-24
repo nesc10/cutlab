@@ -46,7 +46,7 @@ import { foods, type Food } from './produce.ts'
 import { methods, safety, safetyLink, meatSafety, meatSafetyLink } from './catalog.ts'
 import { cameras, guides as defaults, type CameraName, type Inspect } from './settings.ts'
 import { sample } from './timeline.ts'
-import type { Manual } from './engine.ts'
+import { cutRange, type Manual } from './engine.ts'
 import { useLesson } from './useLesson.ts'
 import './style.css'
 
@@ -135,14 +135,11 @@ function App() {
   function initialPosition(f: Food) {
     return Math.round(f.length * 0.26)
   }
-  const actions = useMemo(
-    () => (lab ? history.slice(0, cursor) : undefined),
-    [lab, history, cursor],
-  )
+  const [request, submit] = useState<{ cuts: Manual[]; accept?: () => void }>({ cuts: [] })
   const player = useLesson(
     food,
     cut,
-    actions,
+    lab ? request : undefined,
     mode === modes[1] && !lab,
     inspect,
     piece,
@@ -201,6 +198,7 @@ function App() {
     show(name)
   }
   function resetLab(f: Food) {
+    submit({ cuts: [] })
     setHistory([])
     seekHistory(0)
     setManual({ angle: 45, turn: 0, at: initialPosition(f) })
@@ -254,16 +252,39 @@ function App() {
     if (inspect !== 'live') inspectAs('live')
     toggle()
   }
-  function run() {
-    setHistory([...history.slice(0, cursor), manual])
-    seekHistory(cursor + 1)
-    setManual({
-      ...manual,
-      turn: 90,
-      at: Math.max(Math.ceil(-food.length / 2) + 1, manual.at - Math.round(food.length / 7)),
-    })
-    inspectAs('live')
+  function adjust(next: Manual) {
+    jump(total)
+    player.clearError()
+    setManual(next)
   }
+  function apply(next: Manual[], count: number) {
+    jump(total)
+    submit({
+      cuts: next.slice(0, count),
+      accept: () => {
+        setHistory(next)
+        seekHistory(count)
+        const last = next[count - 1]
+        setManual(
+          count < cursor
+            ? next[count]
+            : {
+                ...last,
+                turn: 90,
+                at: Math.max(
+                  Math.ceil(-food.length / 2) + 1,
+                  last.at - Math.round(food.length / 7),
+                ),
+              },
+        )
+      },
+    })
+  }
+  const range = useMemo(
+    () => (lab && l ? cutRange(l, manual.angle, manual.turn, food.length) : null),
+    [lab, l, manual.angle, manual.turn, food.length],
+  )
+  const missed = range && (manual.at < range.min || manual.at > range.max)
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
       if (dialog || /INPUT|SELECT/.test((e.target as HTMLElement)?.tagName)) return
@@ -340,7 +361,7 @@ function App() {
   const angle = preview ? manual.angle : frame?.stroke?.angle
   const turn = preview ? manual.turn : (frame?.stroke?.roll ?? 0) - (frame?.prior?.roll ?? 0)
   const at = preview ? manual.at : frame?.stroke?.at
-  const pitch = preview
+  const pitch = lab
     ? (history[cursor - 1]?.at ?? food.length / 2) - manual.at
     : frame?.stroke?.pitch
   const metrics = (
@@ -495,13 +516,13 @@ function App() {
           </b>
           <input
             type="range"
+            disabled={busy}
             min={[30, 0, Math.ceil(-food.length / 2) + 1][i]}
             max={[90, 180, Math.floor(food.length / 2) - 1][i]}
             step={i === 2 ? 1 : 5}
             value={manual[k]}
             onChange={(e) => {
-              jump(total)
-              setManual({ ...manual, [k]: +e.target.value })
+              adjust({ ...manual, [k]: +e.target.value })
             }}
           />
         </label>
@@ -509,11 +530,11 @@ function App() {
       <div className="quick">
         {[45, 90, 120, 180].map((n) => (
           <button
+            disabled={busy}
             className={manual.turn === n ? 'on' : ''}
             key={n}
             onClick={() => {
-              jump(total)
-              setManual({ ...manual, turn: n })
+              adjust({ ...manual, turn: n })
             }}
           >
             {n}°
@@ -524,6 +545,7 @@ function App() {
         <label>
           片厚调节（沿轴进刀）<b>{Math.abs(pitch ?? 0).toFixed(1)} mm</b>
           <input
+            disabled={busy}
             aria-label="片厚"
             type="range"
             min={1}
@@ -537,34 +559,44 @@ function App() {
             value={Math.abs(pitch ?? 0)}
             step={1}
             onChange={(e) => {
-              jump(total)
-              setManual({
+              adjust({
                 ...manual,
-                at: (history[cursor - 1]?.at ?? food.length / 2) - Number(e.target.value),
+                at: Math.floor(history[cursor - 1]?.at ?? food.length / 2) - Number(e.target.value),
               })
             }}
           />
         </label>
       )}
-      <p>与上个落点相距 {Math.abs(pitch ?? 0).toFixed(1)} mm。垂直横切时可用此距离控制片厚。</p>
-      <button className="primary" disabled={busy || !!player.error} onClick={run}>
+      {player.error ? (
+        <p role="alert">{player.error}</p>
+      ) : missed ? (
+        <p role="alert">
+          {range.min > range.max ? (
+            '余料过薄，请改变角度或换一份食材。'
+          ) : (
+            <>
+              当前落点切不到余料。请把落刀位置调到 {range.min} 至 {range.max} mm。
+            </>
+          )}
+        </p>
+      ) : (
+        <p>与上个落点相距 {Math.abs(pitch ?? 0).toFixed(1)} mm。垂直横切时可用此距离控制片厚。</p>
+      )}
+      <button
+        className="primary"
+        disabled={busy || !!missed || !l}
+        onClick={() => apply([...history.slice(0, cursor), manual], cursor + 1)}
+      >
         执行切割 <ArrowRight />
       </button>
       <div className="undo">
-        <button
-          disabled={!cursor || busy}
-          onClick={() => {
-            setManual(history[cursor - 1])
-            seekHistory(cursor - 1)
-            inspectAs('live')
-          }}
-        >
+        <button disabled={!cursor || busy} onClick={() => apply(history, cursor - 1)}>
           <Undo2 />
           撤销
         </button>
         <button
           disabled={cursor === history.length || busy}
-          onClick={() => seekHistory(cursor + 1)}
+          onClick={() => apply(history, cursor + 1)}
         >
           <Redo2 />
           重做
@@ -574,7 +606,6 @@ function App() {
           清空
         </button>
       </div>
-      {player.error && <p role="alert">{player.error} 请撤销后重试。</p>}
       {inspectControls}
       <h4>已执行 {cursor} 刀</h4>
       {history.slice(0, cursor).map((v, i) => (

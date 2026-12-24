@@ -15,6 +15,9 @@ self.onmessage = async ({ data }) => {
       { transfer: lesson.pieces.flatMap((p) => [p.vertices.buffer, p.indices.buffer]) },
     )
   } catch (error) {
-    self.postMessage({ error: String(error), key })
+    self.postMessage({
+      error: error instanceof Error ? error.message : '本次切割未完成，请调整后重试。',
+      key,
+    })
   }
 }
