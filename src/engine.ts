@@ -17,6 +17,7 @@ export type Action = {
   label: string
   tip: string
   pitch?: number
+  clearance?: number
 }
 export type Stroke = Action & {
   normal: Vec3
@@ -42,11 +43,11 @@ export const intro = 2.4
 export function plane(angle: number, roll: number, at: number) {
   const a = angle * deg,
     b = roll * deg
-  const normal: Vec3 = [
-    Math.sin(a),
-    -Math.cos(a) * Math.sin(b),
-    -Math.cos(a) * Math.cos(b),
-  ]
+  // Longitudinal cuts release the near side toward the viewer.
+  const normal: Vec3 =
+    angle === 0
+      ? [0, Math.sin(b), Math.cos(b)]
+      : [Math.sin(a), -Math.cos(a) * Math.sin(b), -Math.cos(a) * Math.cos(b)]
   return { normal, offset: at * (angle === 0 ? 1 : Math.sin(a)) }
 }
 
@@ -110,14 +111,13 @@ export function buildLesson(
       m.delete()
     }
     if (!parents.length) return false
-    active =
-      keep === 'both' ? [...plus, ...minus] : keep === 'plus' ? plus : minus
+    active = keep === 'both' ? [...plus, ...minus] : keep === 'plus' ? plus : minus
     const removed = keep === 'plus' ? minus : keep === 'minus' ? plus : []
     const saved = keep === 'save' ? plus : []
     waste.push(...removed)
     done.push(...saved)
     const start = time
-    time += action.roll !== roll ? 3.6 : strokes.length < 3 ? 2.7 : 1.82
+    time += action.roll !== (strokes.at(-1)?.roll ?? 0) ? 3.6 : strokes.length < 3 ? 2.7 : 1.82
     strokes.push({
       ...action,
       normal,
@@ -154,18 +154,55 @@ export function buildLesson(
   ) {
     return split({ angle: 0, roll: rotation, at, label, tip, pitch }, keep)
   }
-  function series(
-    radius: number,
-    step: number,
+  // A narrow Boolean slot represents the displaced material at a partial cut.
+  // Keep its volume in the waste ledger instead of silently deleting it.
+  function score(
+    at: number,
+    angle: number,
     rotation: number,
+    clearance: number,
     label: string,
     tip: string,
+    pitch: number,
   ) {
-    for (
-      let at = Math.floor((radius - 1) / step) * step;
-      at >= -radius + 1;
-      at -= step
-    ) {
+    const id = active[0],
+      stock = solids.get(id)!
+    const bottom = rotation === 180 ? -pieces[id].box.max[1] : pieces[id].box.min[1]
+    const box = api.Manifold.cube([0.55, 100, 240], true)
+    const aligned = box.rotate(0, 90 - angle, 0)
+    const positioned = aligned.translate(at, 50 + bottom + clearance, 0)
+    const tool = positioned.rotate(-rotation, 0, 0)
+    const [slot, rest] = stock.split(tool)
+    const removed = register(slot),
+      kept = register(rest)
+    for (const solid of [stock, tool, positioned, aligned, box]) solid.delete()
+    solids.delete(id)
+    const start = time
+    time += roll === rotation ? 1.45 : 3.6
+    roll = rotation
+    strokes.push({
+      angle,
+      roll,
+      at,
+      clearance,
+      label,
+      tip,
+      pitch,
+      ...plane(angle, roll, at),
+      before: active,
+      plus: [removed],
+      minus: [kept],
+      parents: [[id, removed, kept]],
+      saved: [],
+      removed: [removed],
+      start,
+      end: time,
+    })
+    waste.push(removed)
+    active = [kept]
+  }
+  function series(radius: number, step: number, rotation: number, label: string, tip: string) {
+    for (let at = Math.floor((radius - 1) / step) * step; at >= -radius + 1; at -= step) {
       if (rotation === -1) cross(at, 90, label, tip, 'both', step)
       else along(at, rotation, label, tip, 'both', step)
     }
@@ -187,6 +224,39 @@ export function buildLesson(
         )
           throw Error('切割面没有穿过余料，请调整落刀位置。')
       }
+    } else if (cut === 'accordion' || cut === 'linked') {
+      const len = cut === 'linked' ? 32 : 46
+      cross(len, 90, '取平直的一段', '选择粗细均匀的一段，便于控制刀缝深度。', 'minus')
+      cross(-len, 90, '切齐另一端', '取中段放稳，两端另用。', 'plus')
+      if (cut === 'accordion') {
+        for (let at = 28; at >= -28; at -= 5)
+          score(at, 45, 0, 15, '斜切留底', '刀刃斜跨黄瓜，竖直落刀，底部保持连接。', 5)
+        for (let at = 40; at >= -40; at -= 5)
+          score(at, 90, 180, 15, '翻面横切', '提刀后翻转半圈，改用直刀，仍要保留连接。', 5)
+      } else {
+        for (let at = 28; at >= -28; at -= 8) {
+          score(at, 90, 0, 8, '第一刀留底', '只切到距板约 8 mm 处，保留底部连接。', 4)
+          if (at > -28)
+            cross(
+              at - 4,
+              90,
+              '第二刀切断',
+              '向左移动一片的宽度，切到底，取下连着的两片。',
+              'save',
+              4,
+            )
+        }
+      }
+    } else if (cut === 'floret') {
+      along(0, 0, '顺着枝杈纵分', '从粗茎的中心对准两组花枝之间的空隙，避开花球。')
+      along(0, 90, '逐枝分开', '两半分别放稳，沿剩余的分叉切开。这里并排演示两半的切面。')
+    } else if (cut === 'leaf') {
+      cross(
+        -f.length * 0.085,
+        90,
+        '找准梗叶交界',
+        '将叶柄理齐，在厚梗过渡到薄叶的位置横切。较厚的梗与叶子分开放。',
+      )
     } else if (cut === 'roll') {
       let hi = L,
         lo = -L
@@ -194,13 +264,7 @@ export function buildLesson(
         hi -= 13
         lo += 6
         cross(lo, 90, '切去根蒂', '先切掉带叶的一端，留出干净的切面。', 'plus')
-        cross(
-          hi,
-          90,
-          '修去细尖',
-          '薄薄切去尖端，避免细尖在炖煮时过早变软。',
-          'minus',
-        )
+        cross(hi, 90, '修去细尖', '薄薄切去尖端，避免细尖在炖煮时过早变软。', 'minus')
       }
       const count = Math.max(4, Math.round(pieces[active[0]].volume / 22000))
       for (let i = 1; i < count; i++) {
@@ -221,11 +285,7 @@ export function buildLesson(
         cross(
           at,
           45,
-          i === 1
-            ? '斜切第一块'
-            : i === count - 1
-              ? '分匀最后两块'
-              : '滚动后再斜切',
+          i === 1 ? '斜切第一块' : i === count - 1 ? '分匀最后两块' : '滚动后再斜切',
           i === 1
             ? '从右端斜切，刀身竖直。细的一端多留一点长度。'
             : '抬刀后滚动余料，参考上一刀的切面调整落点，尽量让两块体积接近。',
@@ -236,33 +296,13 @@ export function buildLesson(
       }
     } else if (cut === 'trim') {
       cross(-L + 6, 90, '切去根端', '沿根端向内少许，竖直落刀。', 'plus')
-      cross(
-        L - 6,
-        90,
-        '切去尾端',
-        '观察尾端形状，尽量保留能用的部分。',
-        'minus',
-      )
+      cross(L - 6, 90, '切去尾端', '观察尾端形状，尽量保留能用的部分。', 'minus')
     } else if (
-      [
-        'half',
-        'quarter',
-        'moon',
-        'fan',
-        'wedge',
-        'grain',
-        'across',
-        'pepper',
-      ].includes(cut)
+      ['half', 'quarter', 'moon', 'fan', 'wedge', 'grain', 'across', 'pepper'].includes(cut)
     ) {
       along(0, 0, '沿中线剖开', '让刀刃顺着食材的长轴，平稳纵切。')
       if (['quarter', 'fan', 'wedge'].includes(cut))
-        along(
-          0,
-          90,
-          '再纵切两半',
-          '把切面贴板，分别从中心分开。动画保留拼合位置以便观察。',
-        )
+        along(0, 90, '再纵切两半', '把切面贴板，分别从中心分开。动画保留拼合位置以便观察。')
       if (cut === 'wedge') {
         along(0, 135, '通过中心分瓣', '每瓣从中心向外平分。')
         along(0, 225, '均匀分瓣', '各瓣分别放稳，保留内外两侧。')
@@ -282,55 +322,29 @@ export function buildLesson(
     } else if (['shred', 'baton', 'brunoise', 'sheet'].includes(cut)) {
       const size = cut === 'baton' ? 6 : cut === 'sheet' ? 4 : 3
       const len = Math.min(L - 2, cut === 'baton' ? 25 : 23)
-      cross(
-        len,
-        90,
-        '截取短段',
-        '先将长料横切，保留中心段示范，两侧另用。',
-        'minus',
-      )
+      cross(len, 90, '截取短段', '先将长料横切，保留中心段示范，两侧另用。', 'minus')
       cross(-len, 90, '取出中段', '将选好的短段放稳。', 'plus')
       const width = Math.min(Math.floor((R * 0.55) / size) * size, 12)
       along(width, 0, '修平一侧', '切去弧面，边料另用。', 'minus')
       along(-width, 0, '修平另一侧', '与第一面平行，取出中间宽条。', 'plus')
       const top = cut === 'brunoise' ? 1.5 : width
       along(top, 90, '取平整切面', '翻至平面朝下，修去曲面。', 'minus')
-      along(
-        -top,
-        90,
-        '取出示范料',
-        '把边料放在一旁，继续处理中间部分。',
-        'plus',
-      )
-      if (cut !== 'brunoise')
-        series(top, size, 90, '切出薄板', '保持刀身竖直，各片等厚。')
+      along(-top, 90, '取出示范料', '把边料放在一旁，继续处理中间部分。', 'plus')
+      if (cut !== 'brunoise') series(top, size, 90, '切出薄板', '保持刀身竖直，各片等厚。')
       if (cut !== 'sheet')
-        series(
-          width,
-          size,
-          180,
-          '平放后切条',
-          '取少量切片，放平后沿长边等宽下刀。',
-        )
+        series(width, size, 180, '平放后切条', '取少量切片，放平后沿长边等宽下刀。')
       if (cut === 'brunoise')
         series(len, size, -1, '横切细丁', '把条排齐，保持横切间距与条宽一致。')
     } else if (cut === 'diamond') {
       const d = Math.min(14, L * 0.22)
       cross(d, 52, '斜切取段', '两刀保持平行，先留出一个斜段。', 'minus')
       cross(-d, 52, '取出斜段', '两端另留，继续处理中央这段。', 'plus')
-      series(
-        R,
-        4,
-        90,
-        '翻稳切片',
-        '将斜段转四分之一圈，沿长轴切薄片，观察平行四边形。',
-      )
+      series(R, 4, 90, '翻稳切片', '将斜段转四分之一圈，沿长轴切薄片，观察平行四边形。')
     } else if (['dice', 'stick'].includes(cut)) {
       const size = cut === 'dice' ? 14 : 9
       series(R, size, 0, '纵切厚片', '沿长轴切出等厚的片，留意弧形边料。')
       series(R, size, 90, '转向切条', '把片放平并排齐，沿长轴按相同宽度切条。')
-      if (cut === 'dice')
-        series(L, size, -1, '横切成丁', '刀刃与长条垂直，按条宽等距横切。')
+      if (cut === 'dice') series(L, size, -1, '横切成丁', '刀刃与长条垂直，按条宽等距横切。')
     } else {
       const a = cut === 'bias' || cut === 'biasChunk' ? 52 : 90
       const step: Record<string, number> = {

@@ -92,6 +92,8 @@ export const deg = Math.PI / 180
 export function model(api: ManifoldToplevel, f: Food): Manifold {
   const { Mesh, Manifold: M } = api,
     { length: L, diameter: D, id } = f
+  if (['bok', 'shanghai', 'napa', 'spinach', 'broccoli', 'cauliflower'].includes(id))
+    return complexModel(api, f)
   const r = D / 2,
     vs: number[] = [],
     tris: number[] = []
@@ -107,7 +109,20 @@ export function model(api: ManifoldToplevel, f: Food): Manifold {
         y = 0,
         z = 0,
         aspect = 1
-      if (id === 'carrot') {
+      if (id === 'winter' || id === 'pumpkin' || id === 'celery') {
+        const radial = Math.sin(a)
+        const depth = id === 'celery' ? 0.25 : 0.6
+        radius *= 0.96 + 0.025 * Math.sin(Math.PI * t)
+        aspect = depth
+        y = (id === 'celery' ? 0.34 : 0.23) * r * radial * radial
+        if (id === 'pumpkin') y += 0.65 * Math.sin(12 * a)
+      } else if (id === 'shiitake' || id === 'cabbage') {
+        radius *= Math.sin(Math.PI * u) * (1 + 0.025 * Math.sin(7 * a + 9 * t))
+        if (id === 'shiitake') {
+          aspect = 0.45
+          if (Math.cos(a) < 0) aspect = 0.08
+        }
+      } else if (id === 'carrot') {
         radius *=
           Math.pow(1 - Math.pow(1 - t, 32), 0.36) *
           Math.pow(1 - t, 0.54) *
@@ -128,24 +143,13 @@ export function model(api: ManifoldToplevel, f: Food): Manifold {
         z = 1.5 * Math.cos(5 * t)
         aspect = 0.89
       } else if (id === 'lotus') {
-        radius *=
-          0.89 + 0.1 * Math.sin(Math.PI * t) + 0.019 * Math.cos(5 * a + 2 * t)
+        radius *= 0.89 + 0.1 * Math.sin(Math.PI * t) + 0.019 * Math.cos(5 * a + 2 * t)
       } else if (
-        [
-          'onion',
-          'tomato',
-          'sweet',
-          'garlic',
-          'daikon',
-          'rice',
-          'eggplant',
-          'ginger',
-        ].includes(id)
+        ['onion', 'tomato', 'sweet', 'garlic', 'daikon', 'rice', 'eggplant', 'ginger'].includes(id)
       ) {
         const tip = ['garlic', 'rice', 'daikon'].includes(id)
         radius *=
-          Math.sin(Math.PI * u) ** (tip ? 0.54 : 0.83) *
-          (1 + 0.035 * Math.cos(5 * a + 3 * t))
+          Math.sin(Math.PI * u) ** (tip ? 0.54 : 0.83) * (1 + 0.035 * Math.cos(5 * a + 3 * t))
         if (tip) radius *= 1.24 - 0.77 * t
         if (id === 'sweet') {
           z = Math.sin(6 * t) * 4
@@ -169,12 +173,10 @@ export function model(api: ManifoldToplevel, f: Food): Manifold {
           (0.93 + 0.07 * Math.sin(t * Math.PI)) *
           (id === 'pepper' ? 1.1 - 0.29 * t : 1)
       } else if (id === 'king') {
-        radius *=
-          0.855 + 0.14 * (1 - t) + 0.22 * Math.exp(-((t - 0.89) ** 2) * 410)
+        radius *= 0.855 + 0.14 * (1 - t) + 0.22 * Math.exp(-((t - 0.89) ** 2) * 410)
         if (t > 0.9) radius *= Math.sqrt(10 * (1 - t))
       } else {
-        radius *=
-          0.96 + 0.017 * Math.cos(6 * a + 2 * t) + 0.015 * Math.sin(21 * t)
+        radius *= 0.96 + 0.017 * Math.cos(6 * a + 2 * t) + 0.015 * Math.sin(21 * t)
         if (id === 'lettuce' || id === 'yam') radius *= 1 - 0.22 * t
         if (id === 'zucchini') radius *= 1 - 0.1 * Math.cos(t * 4)
         if (id === 'cucumber') radius *= 1 - 0.14 * Math.cos(t * 6.28)
@@ -214,15 +216,10 @@ export function model(api: ManifoldToplevel, f: Food): Manifold {
     bore(3.8, [0, 0, 0])
     for (let j = 0; j < 8; j++) {
       const a = (j * Math.PI) / 4
-      bore(5.3 + 0.55 * Math.cos(a * 3), [
-        0,
-        17.5 * Math.cos(a),
-        17.5 * Math.sin(a),
-      ])
+      bore(5.3 + 0.55 * Math.cos(a * 3), [0, 17.5 * Math.cos(a), 17.5 * Math.sin(a)])
     }
   }
-  if (id === 'leek' || id === 'scallion')
-    bore(r * (id === 'leek' ? 0.3 : 0.62), [0, 0, 0])
+  if (id === 'leek' || id === 'scallion') bore(r * (id === 'leek' ? 0.3 : 0.62), [0, 0, 0])
   if (id === 'pepper' || id === 'bell') {
     const inner = food.scale([1.2, 0.79, 0.79])
     const next = food.subtract(inner)
@@ -323,7 +320,7 @@ foods.push(
     '深绿表皮包着浅色果肉，中间是三瓣籽区。',
     '搓洗外皮，去两端，带皮切更爽脆。',
     '拍黄瓜 黄瓜炒鸡蛋 凉拌黄瓜丝',
-    'bias roll diamond shred moon round stick chunk trim half quarter',
+    'bias roll diamond shred moon round stick chunk trim half quarter accordion linked',
   ),
   item(
     'eggplant',
@@ -536,3 +533,222 @@ foods.push(
     'thin shred sheet',
   ),
 )
+const leafy = '叶菜类'
+foods.push(
+  item(
+    'winter',
+    '冬瓜',
+    'Winter melon',
+    fruit,
+    102,
+    61,
+    'e0f2ce',
+    'f1fae5',
+    '去皮去瓤后留下弯曲的厚实瓜肉。',
+    '先分成可放稳的小块，削去厚皮，挖净瓜瓤。',
+    '冬瓜排骨汤 冬瓜虾皮汤 冬瓜粒汤',
+    'chunk thin dice',
+  ),
+  item(
+    'pumpkin',
+    '南瓜',
+    'Pumpkin',
+    fruit,
+    107,
+    66,
+    'e8a535',
+    'ffb626',
+    '纵向筋纹让外缘起伏，中心瓜瓤已去除。',
+    '使用已分切的小块，去籽去瓤。瓜皮太硬时请勿强压。',
+    '清蒸南瓜 南瓜薄片 南瓜焖饭',
+    'chunk thin dice',
+  ),
+  item(
+    'bok',
+    '小白菜',
+    'Bok choy',
+    leafy,
+    145,
+    70,
+    '49823c',
+    'd5e8a3',
+    '白色叶柄比绿叶厚，中心嫩叶较小。',
+    '掰开逐叶冲洗，按根部方向对齐。',
+    '清炒小白菜 小白菜豆腐汤 小白菜炒饭',
+    'leaf chunk',
+  ),
+  item(
+    'shanghai',
+    '上海青',
+    'Shanghai bok choy',
+    leafy,
+    124,
+    72,
+    '347637',
+    'c2db8d',
+    '绿色叶柄宽厚，接近根部时聚拢。',
+    '剥去老叶，洗净根部泥沙，取小棵示范。',
+    '香菇上海青 蒜蓉上海青 青菜饭',
+    'leaf half chunk',
+  ),
+  item(
+    'napa',
+    '大白菜',
+    'Napa cabbage',
+    leafy,
+    174,
+    84,
+    '9bbb4e',
+    'f7f5d0',
+    '宽白菜帮厚实，叶缘薄而起伏。',
+    '取几片叶子洗净，摊平对齐菜帮。',
+    '醋溜白菜 白菜豆腐汤 白菜炒肉',
+    'leaf chunk',
+  ),
+  item(
+    'cabbage',
+    '包菜',
+    'Cabbage',
+    leafy,
+    104,
+    108,
+    'a4be5a',
+    'ecf3c4',
+    '叶片沿菜心层层卷合。',
+    '选小棵，去外层老叶，根端朝左放稳。',
+    '烤包菜 手撕包菜 包菜炒饭',
+    'quarter half wedge',
+  ),
+  item(
+    'spinach',
+    '菠菜',
+    'Spinach',
+    leafy,
+    151,
+    50,
+    '347530',
+    'acc66c',
+    '细长叶柄连着柔软的薄叶。',
+    '去掉老根，洗净叶隙中的细沙，少量理齐。',
+    '清炒菠菜 菠菜蛋花汤 菠菜炒饭',
+    'leaf chunk',
+  ),
+  item(
+    'celery',
+    '芹菜',
+    'Celery',
+    stem,
+    154,
+    23,
+    '99bf56',
+    'd3eaa7',
+    '纵向纤维明显，叶柄内侧有凹槽。',
+    '去叶洗净，撕掉过粗的老筋。',
+    '芹菜炒肉 芹菜炒香干 芹菜炒饭',
+    'biasChunk chunk bias',
+  ),
+  item(
+    'broccoli',
+    '西兰花',
+    'Broccoli',
+    stem,
+    100,
+    87,
+    '35713d',
+    'bfdf8f',
+    '粗茎向上分叉，末端聚集着密集花蕾。',
+    '取一枝有四个分叉的花球，将粗茎朝左，先找分叉。',
+    '清炒西兰花 西兰花炒虾仁 西兰花炒饭',
+    'floret',
+  ),
+  item(
+    'cauliflower',
+    '花菜',
+    'Cauliflower',
+    stem,
+    98,
+    84,
+    'eee2be',
+    'fff4d5',
+    '浅色花球由密集的小枝组成。',
+    '去外叶，露出粗茎，取一组花枝。',
+    '干锅花菜 番茄炒花菜 花菜炒饭',
+    'floret',
+  ),
+  item(
+    'shiitake',
+    '香菇',
+    'Shiitake',
+    fungus,
+    66,
+    60,
+    '855338',
+    'eadac1',
+    '去柄的菌盖上部隆起，下面较平。',
+    '擦净菌盖，去硬蒂，菌褶侧朝下放稳。',
+    '香菇烧鸡 香菇炒青菜 香菇焖饭',
+    'thin half quarter',
+  ),
+)
+function complexModel(api: ManifoldToplevel, f: Food) {
+  const M = api.Manifold,
+    L = f.length,
+    D = f.diameter,
+    id = f.id,
+    parts: Manifold[] = []
+  function oval(center: Vec3, size: Vec3, angles: Vec3 = [0, 0, 0], quality = 16) {
+    const sphere = M.sphere(1, quality),
+      scaled = sphere.scale(size),
+      turned = scaled.rotate(angles)
+    parts.push(turned.translate(center))
+    sphere.delete()
+    scaled.delete()
+    turned.delete()
+  }
+  if (id === 'broccoli' || id === 'cauliflower') {
+    oval([-27, 0, 0], [24, 12, 12])
+    for (const a of [-1, 1])
+      for (const b of [-1, 1]) {
+        oval([-3, a * 10, b * 10], [31, 6.8, 6.8], [0, -b * 24, a * 25])
+        oval([26, 20 * a, 20 * b], [20, 17, 17])
+        for (let i = 0; i < 12; i++) {
+          const theta = (i * Math.PI) / 6
+          oval(
+            [
+              33 + 5 * Math.cos(theta * 5),
+              20 * a + 11 * Math.cos(theta),
+              20 * b + 11 * Math.sin(theta),
+            ],
+            [12, 8, 8],
+            [0, 0, 0],
+            8,
+          )
+        }
+      }
+  } else {
+    const thin = id === 'spinach',
+      wide = id === 'napa'
+    for (let i = -2; i <= 2; i++) {
+      const y = i * 3,
+        z = Math.sin(i * 2.7) * D * 0.19
+      const k = 1 - 0.058 * Math.abs(i)
+      oval(
+        [-0.26 * L, y * 0.55, z * 0.34],
+        [0.25 * L, thin ? 1.8 : 3.1, D * (thin ? 0.055 : wide ? 0.25 : 0.17)],
+        [0, -z * 0.65, i * 3],
+      )
+      oval(
+        [0.198 * L * k, y * 1.9, z],
+        [L * 0.299 * k, thin ? 1.4 : 2.3, D * 0.34 * k],
+        [i * 5, -z * 0.65, i * 3],
+        24,
+      )
+      oval([0, y, z * 0.7], [L * 0.36, thin ? 1.4 : 2.4, D * 0.038], [0, -z * 0.65, i * 3])
+    }
+  }
+  const combined = M.union(parts),
+    solid = combined.asOriginal()
+  parts.forEach((p) => p.delete())
+  combined.delete()
+  return solid
+}

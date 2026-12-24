@@ -28,13 +28,45 @@ const method = (
   goal,
   size,
   error,
-  source:
-    typeof source === 'string'
-      ? source
-      : k + 'cut' + String(source).padStart(2, '0') + '/',
+  source: typeof source === 'string' ? source : k + 'cut' + String(source).padStart(2, '0') + '/',
   alias,
 })
 export const methods: Record<string, Method> = {
+  leaf: method(
+    '梗叶分离',
+    0,
+    '在叶柄与叶片交接处横切，较厚的梗先入锅，叶片后放。',
+    '按颜色和厚薄找交界',
+    '叶片厚薄不一，分小把理齐后再切。',
+    15,
+  ),
+  floret: method(
+    '分朵',
+    1,
+    '对准花枝的空隙，从茎部纵向分开，尽量保留花蕾。',
+    '按自然分叉取小朵',
+    '不要直接横切花球。遇到紧密分枝，先从茎侧切开再用手分离。',
+    'https://www.kikkoman.co.jp/homecook/tsushin/tips0025/',
+    '西兰花分朵',
+  ),
+  accordion: method(
+    '蓑衣刀',
+    2,
+    '在直黄瓜的一侧斜切，翻面再横切，两侧都保留底部连接。',
+    '示例间距 5 mm，底部留 15 mm',
+    '两侧放等高筷子帮助限深。翻面前先把刀移开。动画用窄槽显示刀缝，不演示拉伸。',
+    'https://www.youtube.com/watch?v=yn4IUOO_h_Q',
+    '蓑衣黄瓜',
+  ),
+  linked: method(
+    '连刀片',
+    2,
+    '每组先切一刀留底，再切一刀到底，形成根部相连的双片。',
+    '示例片厚 4 mm，底部留 8 mm',
+    '第一刀切穿就会变成散片。先在两侧垫等高筷子练习限深，再单独切断。',
+    'https://oss0.changxianggu.com/book/chapter/269_9787040550603.pdf#page=24',
+    '夹刀片',
+  ),
   roll: method(
     '滚刀块',
     1,
@@ -255,26 +287,23 @@ export const safety =
 export const safetyLink =
   'https://homegrown.extension.ncsu.edu/2019/08/10/how-to-cut-with-a-chefs-knife/'
 export function dishes(f: { id: string; dishes: string[] }, cut: string) {
-  if (f.id === 'potato' && cut === 'roll')
-    return ['土豆炖牛腩', '土豆烧鸡', '咖喱土豆', '红烧土豆']
+  if (cut === 'accordion') return ['蓑衣黄瓜', '糖醋蓑衣黄瓜']
+  if (cut === 'linked') return ['夹心黄瓜片', '黄瓜冷盘']
+  if (f.id === 'cucumber' && cut === 'roll') return ['滚刀黄瓜拌木耳', '蒜香黄瓜块']
+  if (f.id === 'ginger' && cut === 'shred') return ['姜丝炒肉', '姜丝蒸鱼']
+  if (f.id === 'sweet' && cut === 'stick') return ['烤红薯条']
+  if (f.id === 'carrot' && ['stick', 'baton'].includes(cut)) return ['黄油胡萝卜条', '蔬菜条拼盘']
+  if (f.id === 'potato' && cut === 'dice') return ['土豆焖饭', '土豆丁炒肉']
+  if (f.id === 'lotus' && cut === 'dice') return ['酸辣藕丁', '宫保藕丁']
+  if (f.id === 'potato' && cut === 'roll') return ['土豆炖牛腩', '土豆烧鸡', '咖喱土豆', '红烧土豆']
   if (f.id === 'potato' && cut === 'shred') return ['酸辣土豆丝', '青椒土豆丝']
-  if (f.id === 'carrot' && cut === 'shred')
-    return ['凉拌胡萝卜丝', '胡萝卜丝炒蛋']
-  if (f.id === 'potato' && ['stick', 'baton'].includes(cut))
-    return ['炸薯条', '干煸土豆条']
-  const i = ['roll', 'half', 'quarter', 'chunk', 'biasChunk', 'wedge'].includes(
+  if (f.id === 'carrot' && cut === 'shred') return ['凉拌胡萝卜丝', '胡萝卜丝炒蛋']
+  if (f.id === 'potato' && ['stick', 'baton'].includes(cut)) return ['炸薯条', '干煸土豆条']
+  const i = ['roll', 'half', 'quarter', 'chunk', 'biasChunk', 'wedge', 'leaf', 'floret'].includes(
     cut,
   )
     ? 0
-    : [
-          'dice',
-          'stick',
-          'pepper',
-          'shred',
-          'brunoise',
-          'baton',
-          'scallion',
-        ].includes(cut)
+    : ['dice', 'stick', 'pepper', 'shred', 'brunoise', 'baton', 'scallion'].includes(cut)
       ? 2
       : 1
   return [f.dishes[i]]

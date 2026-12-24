@@ -25,10 +25,7 @@ for (const food of foods)
     test(food.id + ' ' + cut, () => {
       const { pieces, strokes, results, waste } = buildLesson(api, food, cut)
       assert.ok(strokes.length > 0)
-      const sum = [...results, ...waste].reduce(
-        (s, i) => s + pieces[i].volume,
-        0,
-      )
+      const sum = [...results, ...waste].reduce((s, i) => s + pieces[i].volume, 0)
       assert.ok(Math.abs(sum / pieces[0].volume - 1) < 1e-6)
       pieces.forEach(closed)
       for (const s of strokes) {
@@ -38,39 +35,39 @@ for (const food of foods)
         assert.ok(Math.abs(y * Math.cos(roll) - z * Math.sin(roll)) < 1e-8)
         assert.ok(
           Math.abs(
-            x * Math.cos(angle) +
-              (z * Math.cos(roll) + y * Math.sin(roll)) * Math.sin(angle),
+            x * Math.cos(angle) + (z * Math.cos(roll) + y * Math.sin(roll)) * Math.sin(angle),
           ) < 1e-8,
         )
         for (const [old, a, b] of s.parents) {
-          assert.ok(
-            Math.abs(
-              (pieces[a].volume + pieces[b].volume) / pieces[old].volume - 1,
-            ) < 1e-5,
-          )
+          assert.ok(Math.abs((pieces[a].volume + pieces[b].volume) / pieces[old].volume - 1) < 1e-5)
+          if (s.clearance) {
+            const slot = pieces[a],
+              v = slot.vertices
+            assert.ok(slot.volume > 0)
+            let bottom = Infinity
+            for (let j = 0; j < v.length; j += 3) {
+              const d = x * v[j] + y * v[j + 1] + z * v[j + 2] - s.offset
+              assert.ok(Math.abs(d) < 0.276)
+              bottom = Math.min(bottom, v[j + 1] * Math.cos(roll) - v[j + 2] * Math.sin(roll))
+            }
+            const floor = s.roll === 180 ? -pieces[old].box.max[1] : pieces[old].box.min[1]
+            assert.ok(Math.abs(bottom - floor - s.clearance) < 0.001)
+            continue
+          }
           for (const k of [a, b]) {
             const p = pieces[k],
               v = p.vertices
             const dist = (i: number) =>
               x * v[i * 3] + y * v[i * 3 + 1] + z * v[i * 3 + 2] - s.offset
             const sign = k === a ? 1 : -1
-            for (let j = 0; j < v.length / 3; j++)
-              assert.ok(sign * dist(j) > -0.00005)
+            for (let j = 0; j < v.length / 3; j++) assert.ok(sign * dist(j) > -0.00005)
             let cap = 0
             for (let j = 0; j < p.indices.length; j += 3) {
               const [u, w, h] = p.indices.subarray(j, j + 3)
               if ([u, w, h].some((i) => Math.abs(dist(i)) > 0.00005)) continue
-              const [A, B, C] = [0, 1, 2].map(
-                (i) => v[w * 3 + i] - v[u * 3 + i],
-              )
-              const [D, E, F] = [0, 1, 2].map(
-                (i) => v[h * 3 + i] - v[u * 3 + i],
-              )
-              cap -=
-                sign *
-                ((B * F - C * E) * x +
-                  (C * D - A * F) * y +
-                  (A * E - B * D) * z)
+              const [A, B, C] = [0, 1, 2].map((i) => v[w * 3 + i] - v[u * 3 + i])
+              const [D, E, F] = [0, 1, 2].map((i) => v[h * 3 + i] - v[u * 3 + i])
+              cap -= sign * ((B * F - C * E) * x + (C * D - A * F) * y + (A * E - B * D) * z)
             }
             assert.ok(cap > 0)
           }

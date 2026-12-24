@@ -1,0 +1,113 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import Module from 'manifold-3d'
+import { buildLesson } from '../src/engine.ts'
+import { foods } from '../src/produce.ts'
+import { methods, dishes } from '../src/catalog.ts'
+import { sample, stops, jump, separations } from '../src/timeline.ts'
+
+const api = await Module()
+api.setup()
+test('lesson index links ingredients to named methods, dishes and references', () => {
+  const keys = new Set<string>()
+  for (const f of foods) {
+    assert.ok(f.prep && f.structure && f.en && f.name)
+    assert.equal(new Set(f.cuts).size, f.cuts.length)
+    for (const c of f.cuts) {
+      keys.add(c)
+      assert.ok(dishes(f, c).every((d) => d.length > 0))
+      assert.equal(new URL(methods[c].source).protocol, 'https:')
+    }
+  }
+  assert.deepEqual([...keys].sort(), Object.keys(methods).sort())
+})
+test('replay, reverse navigation and exact contact instants', () => {
+  const l = buildLesson(api, foods[0], 'roll')
+  const points = stops(l)
+  for (let i = 1; i < points.length; i++) {
+    assert.equal(jump(points, points[i - 1], 1), points[i])
+    assert.equal(jump(points, points[i], -1), points[i - 1])
+  }
+  const first = points.map((t) => sample(l, t))
+  assert.deepEqual(
+    points
+      .slice()
+      .reverse()
+      .map((t) => sample(l, t))
+      .reverse(),
+    first,
+  )
+  for (const s of l.strokes) {
+    const t = s.start + (s.end - s.start) * 0.56
+    assert.equal(sample(l, t).split, true)
+    assert.equal(sample(l, t - 0.0001).split, false)
+    assert.ok(sample(l, t).down > 0.99999)
+    assert.equal(sample(l, t).roll, s.roll)
+  }
+})
+test('earlier slices stay separated during a repeated parallel cut', () => {
+  const l = buildLesson(api, foods[2], 'round'),
+    gaps = separations(l)
+  const id = l.strokes[0].plus[0]
+  for (let i = 1; i < gaps.length; i++) {
+    assert.equal(gaps[i].before.get(id), gaps[i - 1].after.get(id))
+    assert.ok(gaps[i].after.get(id)! > gaps[i].before.get(id)!)
+  }
+})
+test('each stroke consumes only the previous stock and preserves inherited faces', () => {
+  const l = buildLesson(api, foods[0], 'roll')
+  let remaining = [0]
+  for (const s of l.strokes) {
+    assert.deepEqual(s.before, remaining)
+    remaining = [...s.plus, ...s.minus].filter(
+      (id) => !s.removed.includes(id) && !s.saved.includes(id),
+    )
+  }
+  const [a, b] = l.strokes.slice(2, 4)
+  const shared = l.pieces[b.saved[0]].vertices
+  let count = 0
+  for (let i = 0; i < shared.length; i += 3) {
+    const d = a.normal.reduce((n, v, j) => n + v * shared[i + j], 0)
+    if (Math.abs(d - a.offset) < 0.00005) count++
+  }
+  assert.ok(count >= 3)
+})
+test('the scored cucumber stays connected after both passes', () => {
+  const l = buildLesson(api, foods[6], 'accordion')
+  for (const s of l.strokes.filter((s) => s.clearance)) {
+    const p = l.pieces[s.minus[0]]
+    const mesh = new api.Mesh({ numProp: 3, vertProperties: p.vertices, triVerts: p.indices })
+    const stock = new api.Manifold(mesh),
+      parts = stock.decompose()
+    assert.equal(parts.length, 1)
+    stock.delete()
+    parts.forEach((p) => p.delete())
+  }
+})
+test('manual turn variants produce distinct cuts without editing the standard lesson', () => {
+  const volumes = [45, 90, 120, 180].map((turn) => {
+    const l = buildLesson(api, foods[0], 'roll', [
+      { at: 32, angle: 45, turn: 0 },
+      { at: 13, angle: 45, turn },
+    ])
+    return l.pieces[l.results[1]].volume.toFixed(3)
+  })
+  assert.equal(new Set(volumes).size, 4)
+  assert.throws(() => buildLesson(api, foods[0], 'roll', [{ at: 200, angle: 90, turn: 0 }]))
+  assert.equal(buildLesson(api, foods[0], 'roll').strokes[0].label, '切去根蒂')
+})
+
+test('dicing preserves lateral spacing without changing the transverse cut plane', () => {
+  const l = buildLesson(api, foods[1], 'dice')
+  const gaps = separations(l)
+  const first = l.strokes.findIndex((s) => s.angle === 90)
+  assert.ok(first > 0)
+  for (let i = first; i < l.strokes.length; i++) {
+    assert.ok(gaps[i].lanes.size > 0)
+    for (const [parent, p, m] of l.strokes[i].parents) {
+      const offset = gaps[i].lanes.get(parent)
+      for (const child of [p, m]) assert.equal(gaps[i].lanes.get(child), offset)
+      assert.ok(Math.abs((offset || 0) * l.strokes[i].normal[2]) < 1e-8)
+    }
+  }
+})
