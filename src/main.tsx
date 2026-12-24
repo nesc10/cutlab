@@ -361,7 +361,10 @@ function App() {
       <h4>示例尺寸</h4>
       <p>{current.size}。可按食材粗细调整。</p>
       {cut === 'rootStrips' && (
-        <p>0.55 mm 窄槽用于标出止于根前的刀口。横切后每一排成组展示，根端和刀缝体积另计。</p>
+        <p>
+          用 0.55 mm 窄槽标出纵向刀口。最后一刀离根端 25
+          mm，横切后按纵向刀口分块展示，根端和刀缝体积另计。
+        </p>
       )}
       {cut === 'floret' && (
         <p>模型选用花球之间已有空隙的四枝小朵，只在茎部连合。实际分枝位置各不相同。</p>
@@ -616,7 +619,7 @@ function App() {
               <Bookmark fill={saved ? 'currentColor' : 'none'} />
             </Icon>
           </div>
-          <p>{current.goal}</p>
+          {mode !== '分步教学' && <p>{current.goal}</p>}
         </div>
         <div className="tabs">
           {['刀法步骤', '要点提示'].map((t) => (

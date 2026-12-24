@@ -31,6 +31,7 @@ export type Stroke = Action & {
   start: number
   end: number
   parents: [number, number, number][]
+  releasedRow?: { row: number; parts: number[] }
 }
 export type Lesson = {
   pieces: Piece[]
@@ -87,6 +88,24 @@ export function buildLesson(
     roll = 0
   const L = f.length / 2,
     R = f.diameter / 2
+  const slots = [22, 0, -22]
+  // The transverse pass frees four strips. Partition only in the empty slots,
+  // keeping the linked layers of each strip together for inspection.
+  function unpackRow(row: number) {
+    const parts: number[] = []
+    let rest = solids.get(row)!
+    solids.delete(row)
+    for (const z of slots) {
+      const [piece, next] = rest.splitByPlane([0, 0, 1], z)
+      rest.delete()
+      if (piece.volume() > 0) parts.push(register(piece))
+      else piece.delete()
+      rest = next
+    }
+    if (rest.volume() > 0) parts.push(register(rest))
+    else rest.delete()
+    return parts
+  }
   type Keep = 'both' | 'minus' | 'plus' | 'save'
   function split(action: Action, keep: Keep = 'both') {
     const { normal, offset } = plane(action.angle, action.roll, action.at)
@@ -94,6 +113,7 @@ export function buildLesson(
       plus: number[] = [],
       minus: number[] = [],
       parents: Stroke['parents'] = []
+    let releasedRow: Stroke['releasedRow']
     for (const index of before) {
       const s = solids.get(index)!
       const [p, m] = s.splitByPlane(normal, offset)
@@ -103,7 +123,10 @@ export function buildLesson(
         const a = register(p),
           b = register(m)
         parents.push([index, a, b])
-        plus.push(a)
+        if (!manual && cut === 'rootStrips') {
+          releasedRow = { row: a, parts: unpackRow(a) }
+          plus.push(...releasedRow.parts)
+        } else plus.push(a)
         minus.push(b)
         s.delete()
         solids.delete(index)
@@ -128,6 +151,7 @@ export function buildLesson(
       plus,
       minus,
       parents,
+      releasedRow,
       saved,
       removed,
       start,
@@ -326,7 +350,7 @@ export function buildLesson(
         )
       }
     } else if (cut === 'rootStrips') {
-      for (const at of [22, 0, -22])
+      for (const at of slots)
         score(
           at,
           0,
@@ -339,7 +363,15 @@ export function buildLesson(
         )
       for (let at = L - 32; at > -L + 24; at -= 32)
         cross(at, 90, '从叶端横切', '转动刀向，从叶端向根端每隔 32 mm 横切一排。', 'both', 32)
-      cross(-L + 24, 90, '最后切下根端', '提刀，避开扶菜手，分离根部和最后一排。', 'plus', 32)
+      // Clear the slot endpoints by 1 mm to avoid a coplanar sliver at the root.
+      cross(
+        -L + 25,
+        90,
+        '最后切下根端',
+        '在纵向刀口内侧 1 mm 处横切，取下根端，分开最后一排。',
+        'plus',
+        31,
+      )
     } else if (f.id === 'napaHead') {
       along(0, 0, '穿过根心纵剖', '保留根端，沿长轴通过菜心，把整颗白菜纵分两半。')
       if (cut === 'quarter')

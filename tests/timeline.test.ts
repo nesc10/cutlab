@@ -105,9 +105,19 @@ test('napa leaf, prepared half and head have distinct starting stock and operati
   assert.ok(half.pieces[0].volume > 0.45 * head.pieces[0].volume)
   assert.ok(half.pieces[0].volume < 0.55 * head.pieces[0].volume)
   assert.equal(half.strokes.filter((s) => s.rootStop === 24).length, 3)
-  assert.equal(half.results.length, 5)
+  assert.equal(half.results.length, 20)
+  for (const s of half.strokes.slice(3)) {
+    const { row, parts } = s.releasedRow!
+    assert.equal(parts.length, 4)
+    const volume = parts.reduce((sum, id) => sum + half.pieces[id].volume, 0)
+    assert.ok(Math.abs(volume / half.pieces[row].volume - 1) < 1e-6)
+    for (const id of parts) {
+      const { min, max } = half.pieces[id].box
+      for (const z of [22, 0, -22]) assert.ok(min[2] > z || max[2] < z)
+    }
+  }
   assert.equal(half.waste.length, 4)
-  assert.ok(Math.abs(half.pieces[half.waste.at(-1)!].box.max[0] + 68) < 0.001)
+  assert.ok(Math.abs(half.pieces[half.waste.at(-1)!].box.max[0] + 67) < 0.001)
   assert.equal(head.results.length, 2)
   assert.equal(head.waste.length, 0)
 })

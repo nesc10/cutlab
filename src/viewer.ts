@@ -45,9 +45,11 @@ function bounds(p: Piece, rotation: number) {
 }
 function layout(l: Lesson) {
   const half = l.strokes.length === 1 && l.strokes[0].angle === 0
+  const planks = l.strokes.length > 1 && l.strokes.every((s) => s.angle === 0)
   const rotations = new Map<number, number>()
   const items = l.results.map((id, index) => {
-    const r = half ? (index === 0 ? Math.PI / 2 : -Math.PI / 2) : 0
+    let r = half ? (index === 0 ? Math.PI / 2 : -Math.PI / 2) : 0
+    if (planks) r = index === 0 ? -Math.PI / 2 : Math.PI / 2
     rotations.set(id, r)
     return { id, ...bounds(l.pieces[id], r) }
   })

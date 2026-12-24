@@ -45,7 +45,7 @@ export const methods: Record<string, Method> = {
     '留根切块',
     1,
     '半颗白菜平放，先纵切几刀，靠根处保持连接，再从叶尖向根部横切。',
-    '纵切间隔 22 mm，根部留 24 mm，横切间距 32 mm',
+    '纵切间隔 22 mm，根部留 24 mm，横切间距约 32 mm',
     '纵切时提前切断根部，菜叶容易散开。最后单独取下根端。',
     'https://www.bilibili.com/video/BV1F8o5BEEQF/?t=298',
     '半颗切段 留根改刀',
