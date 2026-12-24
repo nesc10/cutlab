@@ -109,6 +109,13 @@ for (const food of foods)
             x * Math.cos(angle) + (z * Math.cos(roll) + y * Math.sin(roll)) * Math.sin(angle),
           ) < 1e-8,
         )
+        for (const [parent, ids] of Object.entries(s.fragments ?? {})) {
+          assert.ok(
+            ids.length > 1 && ids.every((id) => s.plus.includes(id) || s.minus.includes(id)),
+          )
+          const volume = ids.reduce((sum, id) => sum + pieces[id].volume, 0)
+          assert.ok(Math.abs(volume / pieces[+parent].volume - 1) < 1e-6)
+        }
         for (const [old, a, b] of s.parents) {
           assert.ok(Math.abs((pieces[a].volume + pieces[b].volume) / pieces[old].volume - 1) < 1e-5)
           if (s.clearance || s.rootStop) {

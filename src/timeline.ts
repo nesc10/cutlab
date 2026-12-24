@@ -91,8 +91,9 @@ export function separations({ strokes }: Lesson) {
     for (const [parent, p, m] of s.parents) {
       const lane = lanes.get(parent)
       if (lane) {
-        lanes.set(p, lane)
-        lanes.set(m, lane)
+        for (const id of [p, m]) {
+          for (const part of s.fragments?.[id] ?? [id]) lanes.set(part, lane)
+        }
       }
     }
     const old = gaps

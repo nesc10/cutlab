@@ -33,6 +33,7 @@ export type Stroke = Action & {
   parents: [number, number, number][]
   releasedRow?: { row: number; parts: number[] }
   looseCore?: number
+  fragments?: Record<number, number[]>
 }
 export type Lesson = {
   pieces: Piece[]
@@ -115,6 +116,26 @@ export function buildLesson(
       minus: number[] = [],
       parents: Stroke['parents'] = []
     let releasedRow: Stroke['releasedRow']
+    let fragments: Stroke['fragments']
+    // An irregular strip can already be several disconnected pieces. Track
+    // each before the next pass so a plane in empty space makes no new cut.
+    function addSide(side: number[], id: number) {
+      if (!manual && cut === 'dice' && pieces[id].genus < 0) {
+        const whole = solids.get(id)!
+        const parts = whole.decompose()
+        if (parts.length > 1 && parts.every((part) => part.volume() > 0)) {
+          const ids = parts.map(register)
+          fragments ??= {}
+          fragments[id] = ids
+          side.push(...ids)
+          whole.delete()
+          solids.delete(id)
+          return
+        }
+        parts.forEach((part) => part.delete())
+      }
+      side.push(id)
+    }
     for (const index of before) {
       const s = solids.get(index)!
       const [p, m] = s.splitByPlane(normal, offset)
@@ -127,8 +148,8 @@ export function buildLesson(
         if (!manual && cut === 'rootStrips') {
           releasedRow = { row: a, parts: unpackRow(a) }
           plus.push(...releasedRow.parts)
-        } else plus.push(a)
-        minus.push(b)
+        } else addSide(plus, a)
+        addSide(minus, b)
         s.delete()
         solids.delete(index)
         continue
@@ -153,6 +174,7 @@ export function buildLesson(
       minus,
       parents,
       releasedRow,
+      fragments,
       saved,
       removed,
       start,
