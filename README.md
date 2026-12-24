@@ -1,0 +1,40 @@
+# 切什么 CutLab
+
+An interactive, Chinese-language knife skills reference. Select a vegetable and method, play or step through cuts, orbit an individual piece and compare the result with the original. The catalog contains 33 ingredients, 28 named methods and 171 pairings. Dimensions are examples. The release uses procedural models, reproducible mesh operations and static assets. It has no service backend, sign-in, remote asset dependency or Blender step.
+
+## Run locally
+
+Use Node 22.18+ or Node 24+ with npm. Validation used Node 25.6.1. From the repository root run the following commands.
+
+```sh
+npm ci
+npm run dev -- --host 127.0.0.1 --port 5173
+```
+
+The predev command bakes all lessons, so the server takes a little time to appear. Open [the local development site](http://127.0.0.1:5173/). For the distributable build use the following commands.
+
+```sh
+npm run build
+npm run preview -- --host 127.0.0.1 --port 4173
+```
+
+Open [the production preview](http://127.0.0.1:4173/). This is a static HTTP site. Opening index.html with file:// prevents module, WASM and data requests. An extracted release can also be served from its directory with `python3 -m http.server 4173 --bind 127.0.0.1`.
+
+## Learn
+
+- Start with 胡萝卜 → 滚刀块. Compare the blade direction, blade inclination, roll and axial pitch under 刀法步骤 and 要点提示.
+- Try 莲藕 → 圆片 → 单块观察 → 侧视图. Switch pieces to compare the exposed end with a fresh cut face. The dimensions shown are local bounding box lengths.
+- Try 土豆 → 切丁. Go to the last cut in each direction to see sheets, sticks and dice. The animation preserves their registration to illustrate the grid. In the kitchen, rest small batches flat before continuing.
+- Search in 刀法图鉴 for a dish such as 咖喱土豆. Bookmark a course with the title icon. Bookmarks, recent visits and viewed results stay in the current browser.
+- Space plays and pauses when the viewer has focus. Left and right step through the clock. Shift plus an arrow moves by cut. Home resets the timeline. Escape closes menus. Orbit by dragging, pan with the right button or two fingers, and zoom with the wheel or a pinch.
+- In 自由实验 change the blade angle, turn or axial position. At 90° an additional thickness control is available. Execute a cut, undo or redo, and replay the current sequence. Teaching data remains unchanged. All manual cuts target only the remaining stock.
+
+## Check and extend
+
+Run `npm test` for geometry, content and timeline tests. For browser tests install the Playwright engines with `npx playwright install chromium firefox webkit`, start the local site and run `npm run browser`. Set `CUTLAB_URL=http://127.0.0.1:4173/` to test the built site. `node scripts/demo.mjs` uses Playwright and FFmpeg to record the core examples. With the development server on 5173, `node tests/gallery.mjs` makes the contact sheets and `node scripts/thumbnails.mjs` refreshes the small catalog images.
+
+See [architecture and authoring](ARCHITECTURE.md), [platform choices](DECISIONS.md), [culinary research](RESEARCH.md), [test evidence](TEST_REPORT.md), [known issues](KNOWN_ISSUES.md), [licenses](ASSET_LICENSES.md) and [roadmap](ROADMAP.md).
+
+## Static hosting
+
+`npm run build` outputs `dist/` with relative asset paths. The included vercel.json specifies the build command and static directory. The same options work on Cloudflare Pages. For a project subdirectory on GitHub Pages serve the contents of dist with index.html at the site root. Serve .wasm as application/wasm. Preserve .bin files byte for byte. Their gzip payload is decoded by the app. No rewrite rules or remote API keys are required. No publishing job is configured.

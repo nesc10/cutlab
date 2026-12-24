@@ -1,0 +1,14 @@
+# Assets and licenses
+
+All food solids, cut surfaces, board and cleaver geometry, shader code, procedural textures and the brand mark are authored here. The catalog thumbnails in public/produce are rendered locally from those same solids by tests/thumbnail.html. No external models, fonts, recordings, source photography, illustrations, stock textures or music are used. Browser evidence and the silent MP4 depict this app.
+
+Runtime notices are reproduced in [public/THIRD_PARTY_LICENSES.txt](public/THIRD_PARTY_LICENSES.txt), also copied into the static build. Versions are pinned by package-lock.json.
+
+|Dependency|License|Purpose|
+|---|---|---|
+|[React, React DOM and Scheduler](https://github.com/facebook/react)|MIT|Web interface|
+|[Three.js and example modules](https://github.com/mrdoob/three.js)|MIT|Renderer, orbit controls, rounded geometry|
+|[Lucide](https://github.com/lucide-icons/lucide)|ISC and included Feather MIT terms|Interface icons|
+|[Manifold](https://github.com/elalish/manifold)|Apache 2.0|Solid compilation and runtime experiment WASM|
+
+Playwright, FFmpeg, Vite, Prettier and TypeScript are development tools. Their executables are not part of the static package. Culinary links are references. Teaching text, choices of dimensions and examples are written for CutLab.

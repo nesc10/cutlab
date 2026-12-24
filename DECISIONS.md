@@ -16,3 +16,5 @@ Use node tests/profile.mjs to estimate lesson data cost. The script measures mes
 
 ## Confirmed delivery order
 Build the React/Vite website first. Keep its Three.js renderer independent of the React components. A future native WeChat page will consume the same TypeScript content, plane conventions, poses and course data with platform-specific input, storage and graphics adapters. All models are constructed in code. No Blender toolchain or remote assets are required. The Web lesson files use local 16-bit indices and Float32 positions for fast decoding. The vertex-table experiment did not save enough compressed transfer size to justify a second decoding pass. Standard lessons need no WASM runtime. Custom experiments run in a Worker.
+
+The release packs each lesson with gzip and verifies a full round trip in Node. It retains a single uncompressed standard lesson in memory for quick return from the lab. The final set is 38.71 MB, larger than the total Mini Program budget. Keep the most useful first course locally and select other lessons on demand. Native hosting or remote storage has not been provisioned.
