@@ -667,6 +667,7 @@ function App() {
                 <button
                   className={'step ' + (i === active ? 'now' : i < active ? 'past' : '')}
                   key={i}
+                  aria-current={i === active ? 'step' : undefined}
                   onClick={() => jump(s.at)}
                 >
                   <i>{i < active ? <Check /> : i + 1}</i>

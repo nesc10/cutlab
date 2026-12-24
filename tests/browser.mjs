@@ -135,6 +135,22 @@ for (const engine of [chromium, webkit, firefox]) {
       }
     }
     await page.setViewportSize({ width: 1440, height: 900 })
+    const steps = page.locator('.steps .step')
+    const currentStep = page.locator('.step[aria-current="step"]')
+    const coloredSteps = () =>
+      steps.evaluateAll((rows) =>
+        rows
+          .filter((row) => getComputedStyle(row).backgroundColor !== 'rgba(0, 0, 0, 0)')
+          .map((row) => row.getAttribute('aria-current')),
+      )
+    await steps.nth(2).hover()
+    await page.waitForTimeout(200)
+    assert.deepEqual(await coloredSteps(), ['step'])
+    assert.match(await currentStep.innerText(), /准备食材/)
+    await steps.nth(2).click()
+    assert.match(await currentStep.innerText(), /修去细尖/)
+    assert.deepEqual(await coloredSteps(), ['step'])
+    await click('重新开始')
     await click('播放')
     await page.waitForTimeout(510)
     await click('暂停')
