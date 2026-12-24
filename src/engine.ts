@@ -41,6 +41,7 @@ export type Lesson = {
   strokes: Stroke[]
   results: number[]
   duration: number
+  resultRoll?: number
   waste: number[]
 }
 export type Manual = { angle: number; turn: number; at: number }
@@ -107,6 +108,7 @@ export function buildLesson(
     return id
   }
   let active = [register(source)],
+    resultRoll: number | undefined,
     time = 0,
     roll = 0
   const L = f.length / 2,
@@ -413,6 +415,7 @@ export function buildLesson(
       along(-70, 0, '分出末片', '切出最后一片，另一端瓜头另留。', 'plus', 28)
     } else if (f.id.startsWith('winter')) {
       const flat = f.id === 'winterWhole' ? 90 : 0
+      if (cut !== 'dice') resultRoll = flat
       if (flat) {
         along(
           14,
@@ -473,6 +476,8 @@ export function buildLesson(
       } else {
         const whole = f.id === 'pumpkinWhole'
         const flat = whole ? 90 : 0
+        // Rest upright squash on the cross-cut, prepared slices on the broad face.
+        if (cut !== 'dice') resultRoll = whole ? 0 : 90
         if (whole) {
           along(
             0,
@@ -848,6 +853,7 @@ export function buildLesson(
       strokes,
       results: [...done, ...active],
       duration: time + 2,
+      resultRoll,
       waste,
     }
   } finally {

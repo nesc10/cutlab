@@ -50,6 +50,7 @@ function layout(l: Lesson) {
   const items = l.results.map((id, index) => {
     let r = half ? (index === 0 ? Math.PI / 2 : -Math.PI / 2) : 0
     if (planks) r = index === 0 ? -Math.PI / 2 : Math.PI / 2
+    if (l.resultRoll !== undefined) r = l.resultRoll * deg
     rotations.set(id, r)
     return { id, ...bounds(l.pieces[id], r) }
   })

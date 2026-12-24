@@ -256,6 +256,21 @@ test('whole gourds yield the same intermediate portions as the shorter starts', 
     const whole = load(kind + 'Whole')
     const half = load(kind + 'Half')
     const slice = load(kind)
+    for (const l of [whole, half, slice]) {
+      const turn = (l.resultRoll! * Math.PI) / 180
+      const heights = l.results.map((id) => {
+        const v = l.pieces[id].vertices
+        const ys = Array.from(
+          { length: v.length / 3 },
+          (_, j) => v[3 * j + 1] * Math.cos(turn) - v[3 * j + 2] * Math.sin(turn),
+        )
+        return Math.max(...ys) - Math.min(...ys)
+      })
+      // Upright pumpkin chunks rest on the transverse face. All other
+      // portions lie on the 28 mm slice face, independent of their origin.
+      const expected = kind === 'pumpkin' && l === whole ? 32 : 28
+      assert.ok(Math.abs(Math.max(...heights) - expected) < 0.00005)
+    }
     const volumeAt = (i: number) => whole.pieces[whole.strokes[i].before[0]].volume
     matchVolume(volumeAt(kind === 'winter' ? 2 : 3), slice.pieces[0].volume)
     matchVolume(volumeAt(kind === 'winter' ? 3 : 1), half.pieces[0].volume)
