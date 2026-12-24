@@ -79,7 +79,10 @@ export function separations({ strokes }: Lesson) {
   return strokes.map((s, i) => {
     const prior = strokes[i - 1]
     const reset =
-      !prior || s.angle !== prior.angle || s.roll !== prior.roll || s.label !== prior.label
+      !prior ||
+      s.angle !== prior.angle ||
+      s.roll !== prior.roll ||
+      (s.label !== prior.label && (!s.pitch || s.pitch !== prior.pitch))
     // A transverse plane is invariant to offsets along the board's Z axis.
     // Retain the previous strips' spacing as each is cross-cut into dice.
     if (s.angle === 90 && prior?.angle === 0 && s.roll === prior.roll) {

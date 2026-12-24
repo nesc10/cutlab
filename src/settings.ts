@@ -15,6 +15,7 @@ export const guides = {
   落刀位置: true,
   进刀距离: false,
   刀刃夹角: true,
+  肌纤维方向: true,
   局部坐标: false,
   当前操作: false,
   切面高亮: false,

@@ -57,6 +57,37 @@ test('guided steps follow the outline through repeated strokes and final arrange
   assert.equal(sample(l, steps.at(-1)!.at).arrange, 1)
 })
 
+test('prepared meat portions use the advertised spacing and keep every cut', () => {
+  const width: Record<string, number> = {
+    meatSlice: 6,
+    meatStrip: 12,
+    meatDice: 18,
+    medallion: 24,
+    fishPortion: 36,
+  }
+  const proteins = foods.filter((food) => food.meat)
+  assert.equal(proteins.length, 6)
+  for (const f of proteins) {
+    assert.equal(new URL(f.meat!.source).protocol, 'https:')
+    for (const cut of f.cuts) {
+      const l = buildLesson(api, f, cut)
+      assert.equal(l.waste.length, 0)
+      assert.equal(
+        l.strokes.some((s) => s.angle === 0),
+        cut === 'meatDice',
+      )
+      assert.ok(l.strokes.every((s) => s.pitch === width[cut] && s.roll === 0))
+      const across = l.strokes.filter((s) => s.angle === 90)
+      assert.equal(across.length, f.length / width[cut] - 1)
+      for (const [i, s] of across.entries()) assert.equal(s.at, f.length / 2 - (i + 1) * width[cut])
+      const gaps = separations(l)
+      const second = l.strokes.indexOf(across[1])
+      assert.ok(gaps[second].before.has(across[0].plus[0]))
+      if (cut === 'meatDice') assert.ok(gaps[second].lanes.size > 0)
+    }
+  }
+})
+
 test('earlier slices stay separated during a repeated parallel cut', () => {
   const l = buildLesson(api, foods[2], 'round'),
     gaps = separations(l)

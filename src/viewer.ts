@@ -172,10 +172,18 @@ export function createViewer(container: HTMLElement) {
   )
   rollGroup.add(guideLine(arc, false), new T.ArrowHelper(new V(0, -1, 0), arc[29], 10, green, 8, 7))
   const axes = new T.AxesHelper(49)
-  scene.add(axes, rollGroup)
+  const grain = new T.Group()
+  for (const direction of [-1, 1])
+    grain.add(new T.ArrowHelper(new V(direction, 0, 0), new V(), 68, green, 8, 6))
+  grain.visible = false
+  grain.position.set(0, 1, 75)
+  scene.add(axes, rollGroup, grain)
   const label = document.createElement('span')
   label.className = 'annotation'
-  container.append(label)
+  const grainLabel = document.createElement('span')
+  grainLabel.className = 'annotation grain'
+  grainLabel.textContent = '肌纤维方向'
+  container.append(label, grainLabel)
   let lesson: Lesson,
     f: Food,
     pack: ReturnType<typeof layout>,
@@ -197,6 +205,12 @@ export function createViewer(container: HTMLElement) {
   }
   const anchor = new V()
   function setLabel() {
+    grainLabel.hidden = !grain.visible || Math.abs(camera.matrixWorld.elements[8]) > 0.92
+    if (!grainLabel.hidden) {
+      const p = grain.position.clone().project(camera)
+      grainLabel.style.left = (p.x + 1) * 50 + '%'
+      grainLabel.style.top = (1 - p.y) * 50 + '%'
+    }
     if (!label.textContent) return
     const p = anchor.clone().project(camera)
     label.style.left = (p.x + 1) * 50 + '%'
@@ -302,7 +316,7 @@ export function createViewer(container: HTMLElement) {
     const move = smooth(t / 0.25)
     const angle = (intro ? 45 : (s?.angle ?? 90)) * deg
     const at = intro ? f.length * 0.32 : (s?.at ?? 0)
-    const height = f.diameter + 14
+    const height = f.meat ? f.meat.thickness + 25 : f.diameter + 14
     const point = new V(angle === 0 ? 0 : at, 0, angle === 0 ? at : 0)
     guidance.position.copy(point)
     guidance.rotation.y = -angle
@@ -346,7 +360,10 @@ export function createViewer(container: HTMLElement) {
     axes.visible = display && g.局部坐标
     axes.position.set(0, f.diameter / 2, 0)
     axes.rotation.x = rr
-    anchor.copy(point).add(new V(53 * Math.cos(angle), 4, 53 * Math.sin(angle)))
+    grain.visible = !!f.meat && f.id !== 'salmon' && g.肌纤维方向 && display && ready
+    const side = grain.visible && angle !== 0 ? -53 : 53
+    label.classList.toggle('far', side < 0)
+    anchor.copy(point).add(new V(side * Math.cos(angle), 4, side * Math.sin(angle)))
     const info = []
     if (g.刀刃夹角) info.push(Math.round(angle / deg) + '°')
     if (g.旋转角度 && turn && t < 0.34) info.push('滚动 ' + turn + '°')
@@ -504,6 +521,7 @@ export function createViewer(container: HTMLElement) {
       renderer.dispose()
       canvas.remove()
       label.remove()
+      grainLabel.remove()
     },
   }
 }

@@ -253,6 +253,43 @@ for (const engine of [chromium, webkit, firefox]) {
     await ready()
     await page.locator('.food').first().click()
     await ready()
+    const category = page.getByLabel('食材分类')
+    await category.selectOption('肉类')
+    assert.equal(await page.locator('.food').count(), 6)
+    await page.getByPlaceholder('搜索食材').fill('牛肉')
+    await page.locator('.food').click()
+    await ready()
+    await click('清除搜索')
+    assert.equal(await page.locator('h1').innerText(), '逆纹切片')
+    await shot('beef')
+    await click('教学辅助')
+    await page.getByLabel('肌纤维方向').uncheck()
+    assert.equal(await page.locator('.grain').isVisible(), false)
+    await click('恢复默认')
+    await click('教学辅助')
+    let meatLessons = 0
+    for (const food of await page.locator('.food').all()) {
+      await food.click()
+      await ready()
+      const fish = (await food.innerText()).includes('鱼')
+      assert.equal(await page.locator('.grain').isVisible(), !fish)
+      await click('要点提示')
+      assert.match(await page.locator('.right-scroll').innerText(), /专用砧板/)
+      for (const method of await page.locator('.chips button').all()) {
+        await method.click()
+        await ready()
+        assert.equal(await page.locator('h1').innerText(), await method.innerText())
+        await seek(4)
+        if (fish && (await method.innerText()) === '鱼柳分段') await shot('salmon')
+        await seek(500)
+        assert.match(await page.locator('.step.now').innerText(), /查看成品/)
+        meatLessons++
+      }
+    }
+    assert.equal(meatLessons, 14)
+    await category.selectOption('全部食材')
+    await page.locator('.food').first().click()
+    await ready()
     const fps = await page.evaluate(async () => {
       const dt = [],
         start = performance.now()

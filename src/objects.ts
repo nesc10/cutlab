@@ -241,8 +241,33 @@ export function stalk(length: number) {
   return group
 }
 
+// Sample in the original solid's coordinates so every child keeps the same grain.
+function musclePattern(id: string) {
+  if (id === 'salmon')
+    return `
+    float bands = (p.x + 0.53*abs(p.z+7.) + 0.009*p.z*p.z + 0.35*p.y + 1.1*sin(p.z*.18+p.x*.03))*.086;
+    float edge = abs(fract(bands)-.5);
+    diffuseColor.rgb *= .87+.21*noise2(p.xz*.2)+.085*sin(37.*bands);
+    diffuseColor.rgb = mix(diffuseColor.rgb,vec3(1.,.78,.62),.74*(1.-smoothstep(.019,.091,edge)));`
+  return `
+    vec2 section = p.yz + vec2(.9*sin(p.x*.073+p.z*.08),1.25*sin(.061*p.x+p.y*.12));
+    float fibers = noise2(section*1.36 + .028*p.x);
+    float strands = noise2(section*.42 + .011*p.x);
+    diffuseColor.rgb *= .66 + .37*fibers + .31*strands;
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.,.78,.68),.25*smoothstep(.70,.99,strands));
+    ${
+      id === 'beef'
+        ? `
+      float vein = abs(noise2(vec2(p.x*.055+.044*p.y,p.z*.093+.052*p.y))-.48);
+      diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.96,.78,.64),.74*(1.-smoothstep(.008,.058,vein))*smoothstep(.44,.76,noise2(section*.12)));`
+        : ''
+    }
+  `
+}
+
 export function foodMaterial(f: Food, skin: boolean) {
   const mat = surface(skin ? f.skin : f.flesh, skin ? 0.66 : 0.58)
+  if (f.meat) mat.roughness = 0.46
   mat.flatShading = !skin
   mat.customProgramCacheKey = () => f.id + skin
   mat.onBeforeCompile = (shader) => {
@@ -280,8 +305,10 @@ export function foodMaterial(f: Food, skin: boolean) {
      float fleck=noise2(st*1.9);
      float line=noise2(st*vec2(1.7,.12));
      ${
-       skin
-         ? `diffuseColor.rgb*=.82+.24*noise2(st*.11)+fleck*.13;
+       f.meat
+         ? musclePattern(id)
+         : skin
+           ? `diffuseColor.rgb*=.82+.24*noise2(st*.11)+fleck*.13;
       ${
         id === 'carrot' || id === 'lotus' || id === 'yam'
           ? `diffuseColor.rgb*=1.-.35*smoothstep(.72,.95,line);
@@ -293,7 +320,7 @@ export function foodMaterial(f: Food, skin: boolean) {
       ${id === 'king' ? 'diffuseColor.rgb*=mix(vec3(1.),vec3(.32,.2,.1),smoothstep(.84,.86,along));' : ''}
       ${['leek', 'scallion', 'lotus', 'winter', 'pumpkin', 'yam', 'cucumber'].includes(id) ? 'if(along<.0001||along>.9999)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.96,.89,.64),.55);' : ''}
       ${id === 'potato' ? 'diffuseColor.rgb*=1.-.55*smoothstep(.8,1.,noise2(st*.65));' : ''}`
-         : `${inner} diffuseColor.rgb*=.93+fleck*.08+.045*sin(90.*rad+fleck);`
+           : `${inner} diffuseColor.rgb*=.93+fleck*.08+.045*sin(90.*rad+fleck);`
      }
     `,
       )

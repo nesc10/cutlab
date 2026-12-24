@@ -32,6 +32,51 @@ const method = (
   alias,
 })
 export const methods: Record<string, Method> = {
+  meatSlice: method(
+    '逆纹切片',
+    1,
+    '先认清肌纤维走向，刀刃横跨纹路，把长纤维切短。',
+    '片厚约 6 mm',
+    '纹路发生变化时先停刀，重新调整肉块的朝向。',
+    'https://recipes.co.nz/learn/cutting-meat-against-the-grain',
+    '横纹切片 横切肉片 断纹切',
+  ),
+  meatStrip: method(
+    '横切肉条',
+    0,
+    '用厚度接近的肉片，横跨纤维切成短条，比较宽度与长度。',
+    '条宽约 12 mm',
+    '原料两端宽窄不一，保持条宽即可，不必追求等长。',
+    'https://recipes.co.nz/learn/how-to-stir-fry/',
+    '切条 肉条',
+  ),
+  meatDice: method(
+    '切肉丁',
+    1,
+    '先切宽条，再横切成丁。对比中部肉丁和边缘肉丁的厚度。',
+    '纵横间距均为 18 mm',
+    '先将肉条平放，分批切。肉块外缘呈弧形，厚度取决于原料。',
+    'https://www.laurafuentes.com/cut-chicken-breasts/',
+    '切丁 鱼丁 肉块',
+  ),
+  medallion: method(
+    '横切厚片',
+    0,
+    '沿里脊中段等距横切，保留每一片自然的椭圆轮廓。',
+    '片厚约 24 mm',
+    '圆柱容易滚动，先选平稳的底面，再垂直下刀。',
+    'https://www.pork.org/recipes/bacon-wrapped-pork-medallions-with-garlic-mustard-butter/',
+    '厚切 里脊片',
+  ),
+  fishPortion: method(
+    '鱼柳分段',
+    0,
+    '垂直鱼柳长边分段，比较同一段中厚侧与薄侧的差别。',
+    '段宽约 36 mm',
+    '轻扶鱼肉，避免挤压。等宽的鱼段重量也可能不同。',
+    'https://www.alaskaseafood.org/wp-content/uploads/Filleting_Salmon-1.pdf',
+    '切鱼块 切段 分切',
+  ),
   leaf: method(
     '梗叶分离',
     0,
@@ -282,6 +327,9 @@ export const methods: Record<string, Method> = {
     'Brunoise 小丁',
   ),
 }
+export const meatSafety =
+  '生肉和鱼用专用砧板，与即食食物分开。不要冲洗生肉和鱼。处理后洗手，彻底清洗刀具、砧板和台面。'
+export const meatSafetyLink = 'https://www.foodsafety.gov/keep-food-safe/4-steps-to-food-safety'
 export const safety =
   '砧板下垫湿布防滑，食材擦干放稳。扶菜时指尖内扣，拇指收好。先提刀，再移动食材。'
 export const safetyLink =

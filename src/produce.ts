@@ -12,6 +12,7 @@ export type Food = {
   prep: string
   cuts: string[]
   structure: string
+  meat?: { thickness: number; aliases: string; source: string }
 }
 export const foods: Food[] = [
   {
@@ -105,7 +106,28 @@ export function model(api: ManifoldToplevel, f: Food): Manifold {
         y = 0,
         z = 0,
         aspect = 1
-      if (id === 'winter' || id === 'pumpkin' || id === 'celery') {
+      if (f.meat) {
+        // Flatten the underside and sweep a rounded cross section along the grain.
+        const poultry = id === 'chicken' || id === 'duck'
+        const fish = id === 'salmon'
+        const bulge = Math.sin(Math.PI * u)
+        let profile = 0.8 + 0.2 * bulge
+        if (id === 'chicken') profile = (0.38 + 0.62 * bulge) * (1.24 - 0.62 * t)
+        if (id === 'duck') profile = (0.48 + 0.52 * bulge) * (1.13 - 0.3 * t)
+        if (id === 'lamb') profile = (0.56 + 0.44 * bulge) * (0.8 + 0.39 * t)
+        if (fish) profile = 1 - 0.21 * t
+        const side = Math.sin(a),
+          vertical = Math.cos(a)
+        const curve = fish ? 0.46 : id === 'pork' ? 0.92 : 0.69
+        const w = Math.sign(side) * Math.abs(side) ** curve
+        const v = Math.sign(vertical) * Math.abs(vertical) ** curve
+        const height = f.meat.thickness
+        const taper = fish ? 1 - 0.28 * w - 0.16 * t : 0.18 + 0.82 * profile
+        const shift = (poultry ? 0.12 : 0.04) * Math.sin(6.28 * t)
+        z = r * (shift + profile * w * (1 + 0.038 * Math.sin(14 * t + a * 3)))
+        y = height * ((v + 1) * 0.5 * taper * (1 + 0.035 * Math.cos(16 * t + 4 * a)) - 0.5)
+        radius = 0
+      } else if (id === 'winter' || id === 'pumpkin' || id === 'celery') {
         const radial = Math.sin(a)
         const depth = id === 'celery' ? 0.25 : 0.6
         radius *= 0.96 + 0.025 * Math.sin(Math.PI * t)
@@ -653,6 +675,130 @@ foods.push(
     '擦净菌盖，去硬蒂，菌褶侧朝下放稳。',
     'thin half quarter',
   ),
+)
+const meat = '肉类'
+foods.push(
+  {
+    ...item(
+      'chicken',
+      '鸡胸肉',
+      'Chicken breast',
+      meat,
+      144,
+      70,
+      'ecafa1',
+      'f6bfb0',
+      '一端厚实，另一端收窄，实际纹路会随部位改变。',
+      '取去皮去骨鸡胸，薄端朝右。观察纤维方向，按纹路变化分区。',
+      'meatStrip meatDice',
+    ),
+    meat: {
+      thickness: 23,
+      aliases: '鸡肉 鸡脯肉',
+      source: 'https://www.laurafuentes.com/cut-chicken-breasts/',
+    },
+  },
+  {
+    ...item(
+      'duck',
+      '鸭胸肉',
+      'Duck breast',
+      meat,
+      108,
+      58,
+      '9d3944',
+      'bd5459',
+      '去皮后可以直接看到深红肌肉上的长纹路。',
+      '取去皮去骨鸭胸，修去多余脂肪，宽面朝下放稳。',
+      'meatStrip meatSlice',
+    ),
+    meat: {
+      thickness: 22,
+      aliases: '鸭肉 鸭脯肉',
+      source: 'https://www.gressinghamduck.co.uk/recipes/duck-oyster-sauce-stir-fry/',
+    },
+  },
+  {
+    ...item(
+      'beef',
+      '牛外脊',
+      'Beef striploin',
+      meat,
+      108,
+      66,
+      'a52e37',
+      'c24446',
+      '瘦肉中可见浅色脂肪纹。辨认方向时，观察成束的肌纤维。',
+      '取修净的牛外脊肉片，找出平行细纹，把纹路摆成左右走向。',
+      'meatSlice meatStrip meatDice',
+    ),
+    meat: {
+      thickness: 21,
+      aliases: '牛肉 牛外脊肉 西冷 牛排',
+      source: 'https://www.beefitswhatsfordinner.com/cuts/slice-and-save/slice-and-save-strip-loin',
+    },
+  },
+  {
+    ...item(
+      'lamb',
+      '羊腿肉',
+      'Lamb leg',
+      meat,
+      108,
+      64,
+      'b44651',
+      'cd5b5b',
+      '羊腿包含多组肌肉，彼此的纤维方向可能不同。',
+      '取去骨羊腿上纹路一致的一块，修净筋膜，平面朝下。',
+      'meatSlice meatStrip meatDice',
+    ),
+    meat: {
+      thickness: 22,
+      aliases: '羊肉 羊后腿',
+      source: 'https://recipes.co.nz/learn/how-to-stir-fry/',
+    },
+  },
+  {
+    ...item(
+      'pork',
+      '猪里脊',
+      'Pork tenderloin',
+      meat,
+      144,
+      47,
+      'd67f80',
+      'e99896',
+      '里脊中段近似圆柱，长轴方向可见连续细纹。',
+      '选去筋膜、粗细接近的里脊中段，较平的一面贴板放稳。',
+      'medallion meatSlice',
+    ),
+    meat: {
+      thickness: 37,
+      aliases: '猪肉 猪小里脊 里脊肉',
+      source:
+        'https://www.pork.org/recipes/bacon-wrapped-pork-medallions-with-garlic-mustard-butter/',
+    },
+  },
+  {
+    ...item(
+      'salmon',
+      '三文鱼柳',
+      'Salmon fillet',
+      meat,
+      144,
+      69,
+      'f17d58',
+      'ff9067',
+      '鱼柳一侧较薄，白色弧线是肌节之间的分界。',
+      '取去皮去骨的三文鱼中段，检查并去除残刺，宽面贴板。',
+      'fishPortion meatDice',
+    ),
+    meat: {
+      thickness: 22,
+      aliases: '鱼肉 鱼片 鲑鱼 鲜鱼',
+      source: 'https://www.alaskaseafood.org/wp-content/uploads/Filleting_Salmon-1.pdf',
+    },
+  },
 )
 function complexModel(api: ManifoldToplevel, f: Food) {
   const M = api.Manifold,

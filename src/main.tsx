@@ -43,7 +43,7 @@ import {
   ChartNoAxesColumnIncreasing,
 } from 'lucide-react'
 import { foods, type Food } from './produce.ts'
-import { methods, safety, safetyLink } from './catalog.ts'
+import { methods, safety, safetyLink, meatSafety, meatSafetyLink } from './catalog.ts'
 import { cameras, guides as defaults, type CameraName, type Inspect } from './settings.ts'
 import { sample } from './timeline.ts'
 import type { Manual } from './engine.ts'
@@ -98,6 +98,8 @@ function Thumb({ food }: { food: Food }) {
 }
 const modes = ['自动演示', '分步教学', '自由观察'] as const
 type Mode = (typeof modes)[number]
+const foodKeywords = (f: Food) =>
+  [f.name, f.en, f.meat?.aliases, f.category].join(' ').toLowerCase()
 const categories = ['全部食材', ...new Set(foods.map((f) => f.category))]
 const keyFor = (f: Food, c: string) => f.id + '-' + c
 const lessons = foods.flatMap((f) => f.cuts.map((c) => ({ f, c, key: keyFor(f, c) })))
@@ -270,7 +272,7 @@ function App() {
   const list = foods.filter(
     (f) =>
       (category === categories[0] || f.category === category) &&
-      (f.name + f.en).toLowerCase().includes(query.toLowerCase()),
+      foodKeywords(f).includes(query.trim().toLowerCase()),
   )
   const controls = (
     <>
@@ -336,7 +338,10 @@ function App() {
         ['刀刃夹角', angle + '°'],
         ['刀身与板面', '90°'],
         ['滚动角度', turn + '°'],
-        ['轴向进刀', pitch === undefined ? '按落点' : Math.abs(pitch).toFixed(1) + ' mm'],
+        [
+          angle === 0 ? '横向进刀' : '轴向进刀',
+          pitch === undefined ? '按落点' : Math.abs(pitch).toFixed(1) + ' mm',
+        ],
       ].map(([label, value]) => (
         <div key={label}>
           <small>{label}</small>
@@ -375,6 +380,12 @@ function App() {
           为了看清切面的关系，动画把分开的各片保持在原位一起转向。实际请分批取下，平面贴板放稳再切。
         </p>
       )}
+      {food.meat && food.id !== 'salmon' && (
+        <p>
+          板上的双向箭头标出示例肉块的肌纤维走向。切换到俯视图，比较刀刃与箭头是平行还是垂直。实际操作要逐块确认纹路。
+        </p>
+      )}
+      {cut === 'meatDice' && <p>动画并排展示各条的切面，实际操作请取少量肉条平放，分批横切。</p>}
       <h4>常见误区</h4>
       <p>{current.error}</p>
       {cut === 'roll' && (
@@ -401,9 +412,15 @@ function App() {
         <TriangleAlert /> 安全提示
       </h4>
       <p>{safety}</p>
-      <a href={current.source} target="_blank" rel="noreferrer">
-        刀法参考 <ArrowUpRight />
+      {food.meat && <p>{meatSafety}</p>}
+      <a href={food.meat?.source ?? current.source} target="_blank" rel="noreferrer">
+        {food.meat ? '部位参考' : '刀法参考'} <ArrowUpRight />
       </a>
+      {food.meat && (
+        <a href={meatSafetyLink} target="_blank" rel="noreferrer">
+          生熟分开 <ArrowUpRight />
+        </a>
+      )}
       <a href={safetyLink} target="_blank" rel="noreferrer">
         安全参考 <ArrowUpRight />
       </a>
@@ -632,7 +649,9 @@ function App() {
                 刀工小贴士
                 <small>
                   {more
-                    ? safety
+                    ? food.meat
+                      ? meatSafety
+                      : safety
                     : cut === 'roll'
                       ? '细处多切一点，粗处少切一点，让每块大小更接近。'
                       : current.error}
@@ -655,7 +674,7 @@ function App() {
       : lessons
   ).filter(({ f, c }) => {
     if (dialog === '可用刀法' && food !== f) return false
-    const text = [f.name, f.en, methods[c].name, methods[c].alias].join(' ').toLowerCase()
+    const text = [foodKeywords(f), methods[c].name, methods[c].alias].join(' ').toLowerCase()
     return terms.every((term) => text.includes(term))
   })
   return (
@@ -795,16 +814,18 @@ function App() {
                   {popup === 'guides' && (
                     <div className="pop guides">
                       <h4>教学辅助</h4>
-                      {Object.entries(guides).map(([k, v]) => (
-                        <label key={k}>
-                          <input
-                            type="checkbox"
-                            checked={v}
-                            onChange={() => setGuides({ ...guides, [k]: !v })}
-                          />
-                          {k}
-                        </label>
-                      ))}
+                      {Object.entries(guides)
+                        .filter(([k]) => k !== '肌纤维方向' || (food.meat && food.id !== 'salmon'))
+                        .map(([k, v]) => (
+                          <label key={k}>
+                            <input
+                              type="checkbox"
+                              checked={v}
+                              onChange={() => setGuides({ ...guides, [k]: !v })}
+                            />
+                            {k}
+                          </label>
+                        ))}
                       <button onClick={() => setGuides(defaults)}>恢复默认</button>
                     </div>
                   )}
@@ -1005,7 +1026,7 @@ function App() {
               <h4>怎样读角度</h4>
               <p>
                 刀刃夹角从砧板上方看，以长轴为基准。刀身竖直时与板面成
-                90°。滚动角是食材绕长轴转过的角度。进刀距离沿食材轴线测量。
+                90°。滚动角是食材绕长轴转过的角度。横切时沿长轴测量进刀距离，纵切时沿宽度方向测量。
               </p>
               <h4>安全练习</h4>
               <p>

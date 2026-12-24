@@ -372,6 +372,12 @@ article > header {
 .canvas canvas {
   display: block;
 }
+.annotation.far {
+  transform: translate(-35%, -115%);
+}
+.annotation.grain {
+  transform: translate(-50%, -50%);
+}
 .annotation {
   position: absolute;
   transform: translate(-10%, 8px);

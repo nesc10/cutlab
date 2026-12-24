@@ -224,6 +224,45 @@ export function buildLesson(
         )
           throw Error('切割面没有穿过余料，请调整落刀位置。')
       }
+    } else if (f.meat) {
+      const widths: Record<string, number> = {
+        meatSlice: 6,
+        meatStrip: 12,
+        meatDice: 18,
+        medallion: 24,
+        fishPortion: 36,
+      }
+      const step = widths[cut]
+      if (!step || !f.cuts.includes(cut)) throw Error('此部位暂不支持该刀法。')
+      const dice = cut === 'meatDice'
+      const fish = f.id === 'salmon'
+      if (dice) {
+        series(R, step, 0, '纵切宽条', '沿长边切出宽约 18 mm 的条，边缘保留原来的弧度。')
+      }
+      const first = dice ? '转向切第一排' : fish ? '分出第一段' : '横跨纹路下刀'
+      const tip = dice
+        ? '取少量宽条，平摆排齐。刀刃与肉条长边垂直。'
+        : fish
+          ? '从右侧量出一段，刀刃与长边垂直，轻扶鱼柳。'
+          : '先看细密的平行纹路，再让刀刃垂直于这些纹路。'
+      const next = dice
+        ? '等距横切成丁'
+        : fish
+          ? '均匀分段'
+          : cut === 'meatStrip'
+            ? '等宽切条'
+            : '等厚切片'
+      for (let at = L - step; at > -L; at -= step) {
+        const start = at === L - step
+        cross(
+          at,
+          90,
+          start ? first : next,
+          start ? tip : '每刀向左移 ' + step + ' mm，观察相邻切面是否平行。',
+          'both',
+          step,
+        )
+      }
     } else if (cut === 'accordion' || cut === 'linked') {
       const len = cut === 'linked' ? 32 : 46
       cross(len, 90, '取平直的一段', '选择粗细均匀的一段，便于控制刀缝深度。', 'minus')
