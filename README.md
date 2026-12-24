@@ -26,6 +26,7 @@ Open [the production preview](http://127.0.0.1:4173/). This is a static HTTP sit
 - Try 莲藕 → 圆片 → 单块观察 → 侧视图. Switch pieces to compare the exposed end with a fresh cut face. The dimensions shown are local bounding box lengths.
 - Try 土豆 → 切丁. Go to the last cut in each direction to see sheets, sticks and dice. The animation preserves their registration to illustrate the grid. In the kitchen, rest small batches flat before continuing.
 - In 分步教学, continue to the next labelled stage. Repeated strokes in one operation play together. Use knife navigation to inspect individual passes.
+- Choose 青椒 → 纵切椒丝 to start from a whole green pepper. Compare it with 切圈 and 对半切. Try 冬瓜 → 切丁 from a thick round, or 小葱 → 葱花 from a whole stalk.
 - Compare 大白菜·单叶, 大白菜·半颗 and 大白菜·整颗. The first starts with a detached leaf. The second keeps a common root until the last cut. The third goes lengthwise through the core.
 - Try 杏鲍菇 → 纵切长片 to see the stem and cap in section. Compare 横切肉条 on 牛外脊 with the grain guide enabled.
 - Search by food, alias or cut. Bookmark a course with the title icon. Bookmarks, recent visits and viewed results stay in the current browser.
@@ -36,7 +37,7 @@ Open [the production preview](http://127.0.0.1:4173/). This is a static HTTP sit
 
 Run `npm test` for geometry, content and timeline tests. For browser tests install the Playwright engines with `npx playwright install chromium firefox webkit`, start the local site and run `npm run browser`. Set `CUTLAB_URL=http://127.0.0.1:4173/` to test the built site. `node scripts/demo.mjs` uses Playwright and FFmpeg to record the core examples. With the development server on 5173, `node tests/gallery.mjs` makes the contact sheets and `node scripts/thumbnails.mjs` refreshes the small catalog images.
 
-See [architecture and authoring](ARCHITECTURE.md), [platform choices](DECISIONS.md), [culinary research](RESEARCH.md), [video checks in Chinese](VIDEO_REVIEW.md), [test evidence](TEST_REPORT.md), [known issues](KNOWN_ISSUES.md), [licenses](ASSET_LICENSES.md) and [roadmap](ROADMAP.md).
+See [architecture and authoring](ARCHITECTURE.md), [platform choices](DECISIONS.md), [culinary research](RESEARCH.md), [photo references and model comparisons](reference/README.md), [video checks in Chinese](VIDEO_REVIEW.md), [test evidence](TEST_REPORT.md), [known issues](KNOWN_ISSUES.md), [licenses](ASSET_LICENSES.md) and [roadmap](ROADMAP.md).
 
 ## Static hosting
 

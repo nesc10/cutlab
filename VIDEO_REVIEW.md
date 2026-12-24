@@ -12,7 +12,7 @@
 |[02:26](https://www.bilibili.com/video/BV15gZzYXE4N/?t=146)、[02:41](https://www.bilibili.com/video/BV15gZzYXE4N/?t=161)、[02:46](https://www.bilibili.com/video/BV15gZzYXE4N/?t=166)|长形食材的斜片及叠片|保留斜切示例，提醒按粗细调整。斜片叠切丝未独立收录。|
 |[03:00](https://www.bilibili.com/video/BV15gZzYXE4N/?t=180)、[03:05](https://www.bilibili.com/video/BV15gZzYXE4N/?t=185)、[03:18](https://www.bilibili.com/video/BV15gZzYXE4N/?t=198)|滚刀示范给出约 30° 至 45° 的转动量，另有先纵分的做法|把刀刃方向、刀身倾角和滚动角分开说明。默认动画演示另一种四分之一圈的做法，已在要点中链接小角度示例。|
 |[03:37](https://www.bilibili.com/video/BV15gZzYXE4N/?t=217)、[03:42](https://www.bilibili.com/video/BV15gZzYXE4N/?t=222)|大葱有多层葱白，可纵划|葱白的层次为材质示意。旋转纵划与展开切丝尚未建模。|
-|[04:15](https://www.bilibili.com/video/BV15gZzYXE4N/?t=255)、[04:19](https://www.bilibili.com/video/BV15gZzYXE4N/?t=259)|青椒去两端，展开椒壁再纵切|切丝与切圈分别使用展开椒壁和空心椒筒。去芯和展平在备料环节完成。|
+|[04:15](https://www.bilibili.com/video/BV15gZzYXE4N/?t=255)、[04:19](https://www.bilibili.com/video/BV15gZzYXE4N/?t=259)|青椒去两端，展开椒壁再纵切|两课均从整椒开始，横切蒂端并取芯，再切去底端。切圈保留完整椒筒，切丝采用[分瓣后外皮朝下的做法](https://cutco.com/learn/how-to-cut-bell-pepper-infograph/)，没有模拟把整片椒壁压平。|
 |[04:36](https://www.bilibili.com/video/BV15gZzYXE4N/?t=276)、[04:41](https://www.bilibili.com/video/BV15gZzYXE4N/?t=281)、[04:46](https://www.bilibili.com/video/BV15gZzYXE4N/?t=286)|从茎侧分朵，紧密处只切开茎部，再用手分离|模型选用花球间已有间隙的小枝组。未模拟用手掰开紧密花球。|
 
 ## [切菜万能公式](https://www.bilibili.com/video/BV1ZR786ZEH4/)
