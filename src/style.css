@@ -950,6 +950,17 @@ article > header {
 article .search {
   margin-bottom: 10px;
 }
+dialog .chips {
+  margin-top: 4px;
+  overflow: auto;
+}
+dialog .chips button {
+  height: 44px;
+  font-size: 14px;
+}
+dialog .chips .empty {
+  grid-column: 1 / -1;
+}
 .matches button > svg {
   margin-left: auto;
 }

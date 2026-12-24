@@ -31,6 +31,24 @@ for (const engine of [chromium, webkit, firefox]) {
   })
   const btn = (n) => page.getByRole('button', { name: n, exact: true })
   const click = (n) => btn(n).click()
+  const cutOptions = page.locator('dialog .chips button')
+  const checkPotatoCuts = async () => {
+    assert.deepEqual(await cutOptions.allTextContents(), [
+      '滚刀块',
+      '切丁',
+      '切丝',
+      '切条',
+      '圆片',
+      '楔形块',
+      '规整粗条',
+      '细丁',
+      '长方片',
+      '对半切',
+      '四等分',
+    ])
+    assert.equal(await page.locator('dialog [aria-pressed=true]').innerText(), '滚刀块')
+    assert.equal(await page.locator('dialog img, dialog small').count(), 0)
+  }
   const progress = page.locator('.track input')
   const at = async () => +(await progress.inputValue())
   const ready = async () => {
@@ -103,8 +121,11 @@ for (const engine of [chromium, webkit, firefox]) {
         await ready()
         assert.match(await page.locator('.mobile-select').innerText(), /土豆/)
         await page.locator('.mobile-select button').last().click()
-        await page.locator('.matches button').filter({ hasText: '切丁' }).first().click()
+        await checkPotatoCuts()
+        await shot('mobile-methods')
+        await page.locator('dialog').getByRole('button', { name: '切丁', exact: true }).click()
         await ready()
+        assert.equal(await page.locator('h1').innerText(), '切丁')
         await click('下一刀')
         assert.ok((await at()) > 0)
         await shot('mobile-dice')
@@ -204,8 +225,13 @@ for (const engine of [chromium, webkit, firefox]) {
     assert.equal(await page.locator('h1').innerText(), '滚刀块')
     assert.deepEqual(await page.locator('.tabs button').allTextContents(), ['刀法步骤', '要点提示'])
     await page.locator('.cut-section .link').click()
-    assert.match(await page.locator('.matches').innerText(), /mm/)
-    assert.doesNotMatch(await page.locator('.matches').innerText(), /咖喱|牛腩|烧鸡/)
+    await checkPotatoCuts()
+    await shot('desktop-methods')
+    const searchCut = page.getByPlaceholder('搜索刀法或别名')
+    await searchCut.fill('半月切')
+    assert.equal(await page.locator('dialog .empty').innerText(), '没有匹配的刀法')
+    await searchCut.fill('轮切')
+    assert.deepEqual(await cutOptions.allTextContents(), ['圆片'])
     await click('关闭')
     await seek(9.1)
     await shot('potato-roll', true)

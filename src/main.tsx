@@ -574,6 +574,16 @@ function App() {
       ))}
     </div>
   )
+  const cutButton = (c: string) => (
+    <button
+      key={c}
+      className={cut === c ? 'on' : ''}
+      aria-pressed={cut === c}
+      onClick={() => select(food, c)}
+    >
+      {methods[c].name}
+    </button>
+  )
   const lessonPanel = (
     <>
       <div className="cut-section">
@@ -586,11 +596,7 @@ function App() {
         <div className="chips">
           {(food.cuts.indexOf(cut) < 6 ? food.cuts : [cut, ...food.cuts.filter((c) => c !== cut)])
             .slice(0, 6)
-            .map((c) => (
-              <button key={c} className={cut === c ? 'on' : ''} onClick={() => select(food, c)}>
-                {methods[c].name}
-              </button>
-            ))}
+            .map(cutButton)}
         </div>
       </div>
       <div className="right-scroll">
@@ -698,6 +704,7 @@ function App() {
       </div>
     </>
   )
+  const choosingCut = dialog === '可用刀法'
   const options = dialog === '最近查看' ? recent : bookmarks
   const terms = keyword.trim().toLowerCase().split(/\s+/)
   const matches = (
@@ -705,8 +712,10 @@ function App() {
       ? options.map((k) => lessons.find((item) => item.key === k)!).filter(Boolean)
       : lessons
   ).filter(({ f, c }) => {
-    if (dialog === '可用刀法' && food !== f) return false
-    const text = [foodKeywords(f), methods[c].name, methods[c].alias].join(' ').toLowerCase()
+    if (choosingCut && food !== f) return false
+    const text = [choosingCut ? '' : foodKeywords(f), methods[c].name, methods[c].alias]
+      .join(' ')
+      .toLowerCase()
     return terms.every((term) => text.includes(term))
   })
   return (
@@ -1075,30 +1084,36 @@ function App() {
               <label className="search">
                 <Search />
                 <input
-                  placeholder="搜索刀法、别名或食材"
+                  placeholder={choosingCut ? '搜索刀法或别名' : '搜索刀法、别名或食材'}
                   value={keyword}
                   onChange={(e) => lookup(e.target.value)}
                 />
               </label>
-              <div className="matches">
-                {matches.map(({ f, c, key: k }) => (
-                  <button key={k} onClick={() => select(f, c)}>
-                    <Thumb food={f} />
-                    <span>
-                      {f.name} · {methods[c].name}
-                      {completed.includes(k) && <span className="done">已学</span>}
-                      <small>
-                        {methods[c].level} · {methods[c].size}
-                      </small>
-                    </span>
-                    <ChevronRight />
-                  </button>
-                ))}
+              <div className={choosingCut ? 'chips' : 'matches'}>
+                {matches.map(({ f, c, key: k }) =>
+                  choosingCut ? (
+                    cutButton(c)
+                  ) : (
+                    <button key={k} onClick={() => select(f, c)}>
+                      <Thumb food={f} />
+                      <span>
+                        {f.name} · {methods[c].name}
+                        {completed.includes(k) && <span className="done">已学</span>}
+                        <small>
+                          {methods[c].level} · {methods[c].size}
+                        </small>
+                      </span>
+                      <ChevronRight />
+                    </button>
+                  ),
+                )}
                 {!matches.length && (
                   <p className="empty">
                     {dialog === '我的收藏' && !keyword
                       ? '点击刀法旁的书签，保存常学的课程。'
-                      : '没有匹配的课程'}
+                      : choosingCut
+                        ? '没有匹配的刀法'
+                        : '没有匹配的课程'}
                   </p>
                 )}
               </div>
