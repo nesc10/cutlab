@@ -1,0 +1,510 @@
+import * as T from 'three'
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
+import { deg, type Food } from './produce.ts'
+import type { Lesson, Piece } from './engine.ts'
+import { sample, smooth, separations } from './timeline.ts'
+import { add, board, cleaver, foodMaterial, geometry, softShadow, stalk } from './objects.ts'
+
+import { cameras, type CameraName, type Guides, type Inspect } from './settings.ts'
+import type { Manual, Stroke } from './engine.ts'
+const V = T.Vector3
+function dispose(root: T.Object3D) {
+  const mats = new Set<T.Material>()
+  root.traverse((o) => {
+    if (o instanceof T.Mesh || o instanceof T.Line || o instanceof T.LineSegments) {
+      o.geometry.dispose()
+      for (const m of [o.material].flat()) mats.add(m)
+    }
+  })
+  for (const m of mats) {
+    if ('map' in m) (m.map as T.Texture)?.dispose()
+    m.dispose()
+  }
+}
+function bounds(p: Piece, rotation: number) {
+  const c = Math.cos(rotation),
+    s = Math.sin(rotation),
+    v = p.vertices
+  let minY = Infinity,
+    minZ = Infinity,
+    maxZ = -Infinity
+  for (let j = 0; j < v.length; j += 3) {
+    minY = Math.min(minY, c * v[j + 1] - s * v[j + 2])
+    const z = s * v[j + 1] + c * v[j + 2]
+    minZ = Math.min(z, minZ)
+    maxZ = Math.max(z, maxZ)
+  }
+  const { min, max } = p.box
+  return {
+    floor: -minY,
+    x: (min[0] + max[0]) / 2,
+    z: (minZ + maxZ) / 2,
+    w: max[0] - min[0],
+    d: maxZ - minZ,
+  }
+}
+function layout(l: Lesson) {
+  const half = l.strokes.length === 1 && l.strokes[0].angle === 0
+  const rotations = new Map<number, number>()
+  const items = l.results.map((id, index) => {
+    const r = half ? (index === 0 ? Math.PI / 2 : -Math.PI / 2) : 0
+    rotations.set(id, r)
+    return { id, ...bounds(l.pieces[id], r) }
+  })
+  const gap = items.length > 30 ? 2.6 : items.length < 6 ? 13 : 5
+  const area = items.reduce((s, p) => s + (p.w + gap) * (p.d + gap), 0)
+  const width = Math.max(186, Math.sqrt(area * 1.52))
+  const positions = new Map<number, T.Vector3>()
+  let x = 0,
+    z = 0,
+    h = 0,
+    w = 0
+  // Packing tall rows first keeps thin side trimmings out of the main grid.
+  const order = items.length > 20 ? [...items].sort((a, b) => b.d - a.d) : items
+  for (const p of order) {
+    if (x > 0 && x + p.w > width) {
+      z += h + gap
+      x = 0
+      h = 0
+    }
+    positions.set(p.id, new V(x + p.w / 2 - p.x, p.floor, z + p.d / 2 - p.z))
+    x += p.w + gap
+    w = Math.max(w, x - gap)
+    h = Math.max(h, p.d)
+  }
+  positions.forEach((p) => {
+    p.x -= w / 2
+    p.z -= (z + h) / 2
+  })
+  const saved = new Map<number, T.Vector3>()
+  let edge = 155,
+    back = -44,
+    deep = 0
+  for (const p of items.slice(0, -1)) {
+    if (edge - p.w < -155) {
+      edge = 155
+      back -= deep + 4
+      deep = 0
+    }
+    saved.set(p.id, new V(edge - p.w / 2 - p.x, p.floor, back - p.d / 2 - p.z))
+    edge -= p.w + 5
+    deep = Math.max(deep, p.d)
+  }
+  return { positions, saved, rotations, width: w, depth: z + h }
+}
+function guideLine(points: T.Vector3[], dashed = true) {
+  const mat = dashed
+    ? new T.LineDashedMaterial({ color: 0x147451, dashSize: 4, gapSize: 2 })
+    : new T.LineBasicMaterial({ color: 0x147451 })
+  const line = new T.Line(new T.BufferGeometry().setFromPoints(points), mat)
+  line.computeLineDistances()
+  return line
+}
+export function createViewer(container: HTMLElement) {
+  const renderer = new T.WebGLRenderer({
+    alpha: true,
+    antialias: true,
+    powerPreference: 'high-performance',
+  })
+  renderer.shadowMap.enabled = true
+  renderer.shadowMap.type = T.PCFShadowMap
+  const canvas = renderer.domElement
+  container.append(canvas)
+  const scene = new T.Scene(),
+    camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 3500)
+  const controls = new OrbitControls(camera, canvas)
+  controls.minZoom = 0.25
+  controls.maxZoom = 10
+  controls.screenSpacePanning = true
+  controls.maxPolarAngle = Math.PI * 0.497
+  const ambient = new T.HemisphereLight(0xfffdf9, 0xffe4d3, 1.94)
+  const sun = new T.DirectionalLight(0xfff8ea, 2.05)
+  sun.position.set(-160, 440, 120)
+  sun.castShadow = true
+  const small = matchMedia('(max-width: 800px)').matches
+  sun.shadow.mapSize.setScalar(small ? 768 : 1024)
+  Object.assign(sun.shadow.camera, {
+    left: -245,
+    right: 245,
+    top: 245,
+    bottom: -245,
+    near: 1,
+    far: 900,
+  })
+  sun.shadow.bias = -0.00025
+  sun.shadow.normalBias = 0.3
+  sun.shadow.radius = 4
+  const fill = new T.DirectionalLight(0xf0f8ff, 0.58)
+  fill.position.set(250, 160, -60)
+  const wood = board(),
+    blade = cleaver(),
+    food = new T.Group(),
+    guidance = new T.Group()
+  scene.add(ambient, sun, fill, wood, blade, food, guidance)
+  const green = 0x14845b
+  const plane = add(
+    guidance,
+    new T.PlaneGeometry(110, 60),
+    new T.MeshBasicMaterial({
+      color: green,
+      transparent: true,
+      opacity: 0.16,
+      side: T.DoubleSide,
+      depthWrite: false,
+    }),
+    0,
+    30,
+  )
+  plane.castShadow = false
+  const trace = guideLine([new V(-55, 0.5, 0), new V(55, 0.5, 0)])
+  const trajectory = new T.ArrowHelper(new V(0, -1, 0), new V(53, 62, 0), 50, green, 8, 5)
+  const border = guideLine([
+    new V(-55, 0.5, 0),
+    new V(-55, 60, 0),
+    new V(55, 60, 0),
+    new V(55, 0.5, 0),
+  ])
+  guidance.add(plane, trace, trajectory, border)
+  const rollGroup = new T.Group()
+  const arc = Array.from(
+    { length: 30 },
+    (_, i) => new V(0, Math.sin(i * 0.105) * 36, -Math.cos(i * 0.105) * 36),
+  )
+  rollGroup.add(guideLine(arc, false), new T.ArrowHelper(new V(0, -1, 0), arc[29], 10, green, 8, 7))
+  const axes = new T.AxesHelper(49)
+  scene.add(axes, rollGroup)
+  const label = document.createElement('span')
+  label.className = 'annotation'
+  container.append(label)
+  let lesson: Lesson,
+    f: Food,
+    pack: ReturnType<typeof layout>,
+    meshes: T.Mesh[] = [],
+    shadows: T.Mesh[] = [],
+    crown: T.Group
+  let mode: Inspect = 'live',
+    frameWidth = 428,
+    chosen: CameraName = '等轴视角',
+    currentScale = 1
+  let gaps: ReturnType<typeof separations>
+  let skin: T.MeshStandardMaterial,
+    flesh: T.MeshStandardMaterial,
+    following = false
+  const center = new V(0, 24, 0)
+  function render() {
+    renderer.render(scene, camera)
+    setLabel()
+  }
+  const anchor = new V()
+  function setLabel() {
+    if (!label.textContent) return
+    const p = anchor.clone().project(camera)
+    label.style.left = (p.x + 1) * 50 + '%'
+    label.style.top = (1 - p.y) * 50 + '%'
+  }
+  function resize() {
+    const w = container.clientWidth,
+      h = container.clientHeight
+    if (!w || !h) return
+    renderer.setPixelRatio(Math.min(devicePixelRatio, small ? 1.6 : 2))
+    renderer.setSize(w, h)
+    const unit = Math.max(frameWidth / w, (frameWidth * 0.793) / h)
+    camera.left = (-w * unit) / 2
+    camera.right = -camera.left
+    camera.top = (h * unit) / 2
+    camera.bottom = -camera.top
+    camera.updateProjectionMatrix()
+    render()
+  }
+  const observer = new ResizeObserver(resize)
+  observer.observe(container)
+  function view(name: CameraName = '等轴视角') {
+    chosen = name
+    controls.target.copy(mode === 'single' ? new V(0, 0, 0) : center)
+    camera.position.fromArray(cameras[name]).normalize().multiplyScalar(900).add(controls.target)
+    camera.zoom = 1
+    camera.updateProjectionMatrix()
+    controls.update()
+    render()
+  }
+  controls.addEventListener('change', render)
+  view()
+  resize()
+  function load(l: Lesson, item: Food) {
+    dispose(food)
+    food.clear()
+    lesson = l
+    gaps = separations(l)
+    f = item
+    pack = layout(l)
+    skin = foodMaterial(f, true)
+    flesh = foodMaterial(f, false)
+    const shadowMat = softShadow()
+    const ground = new T.PlaneGeometry()
+    meshes = []
+    shadows = []
+    function ensure(id: number) {
+      if (!meshes[id]) {
+        const mesh = add(food, geometry(l.pieces[id]), [skin, flesh])
+        mesh.visible = false
+        meshes[id] = mesh
+        const shadow = add(food, ground, shadowMat)
+        shadow.receiveShadow = shadow.castShadow = shadow.visible = false
+        shadow.rotation.x = -Math.PI / 2
+        shadows[id] = shadow
+      }
+    }
+    ensure(0)
+    crown = stalk(f.length)
+    food.add(crown)
+    ensurePiece = ensure
+    mode = 'live'
+    view(chosen)
+  }
+  let ensurePiece: (id: number) => void
+  function draw(time: number, g: Guides, inspect: Inspect, index: number, preview?: Manual) {
+    if (!lesson) return
+    const { pieces, results, strokes } = lesson
+    const state = sample(lesson, time)
+    let { stroke: s, prior, t, roll, split, spread, finish, arrange, i } = state
+    if (preview && inspect === 'live' && time === lesson.duration) {
+      prior = s
+      roll += preview.turn
+      s = {
+        ...preview,
+        roll,
+        before: results.slice(-1),
+        plus: [],
+        minus: [],
+        saved: [],
+        removed: [],
+      } as unknown as Stroke
+      finish = false
+      split = false
+      t = 0.3
+      i = strokes.length
+    }
+    const change = mode !== inspect
+    mode = inspect
+    const display = inspect === 'live',
+      single = inspect === 'single',
+      compare = inspect === 'compare'
+    const ready = !!s && !finish
+    const rr = roll * deg
+    for (const o of meshes) if (o) o.visible = false
+    for (const o of shadows) if (o) o.visible = false
+    wood.visible = !single
+    crown.visible = false
+    controls.maxPolarAngle = single ? Math.PI : Math.PI * 0.497
+    blade.visible = display && g.刀具 && ready
+    guidance.visible = display && ready
+    const intro = time < 2.4 && s?.angle === 90 && strokes.some((c) => c.angle === 45)
+    const move = smooth(t / 0.25)
+    const angle = (intro ? 45 : (s?.angle ?? 90)) * deg
+    const at = intro ? f.length * 0.32 : (s?.at ?? 0)
+    const height = f.diameter + 14
+    const point = new V(angle === 0 ? 0 : at, 0, angle === 0 ? at : 0)
+    guidance.position.copy(point)
+    guidance.rotation.y = -angle
+    plane.visible = border.visible = g.切割面 && !split && (!prior || t >= 0.24)
+    guidance.scale.x = angle === 0 ? Math.max(1, f.length / 110) : 1
+    plane.scale.y = height / 60
+    plane.position.y = height / 2
+    border.scale.y = height / 60
+    trace.visible = g.落刀位置
+    trajectory.visible = g.运动轨迹
+    let from: typeof prior | undefined = prior
+    if (intro) from = undefined
+    const transition = from ? smooth(t / 0.24) : 1
+    const mid = from
+      ? new V(from.angle === 0 ? 0 : from.at, 0, from.angle === 0 ? from.at : 0).lerp(
+          point,
+          transition,
+        )
+      : point.clone()
+    let tilt = from ? T.MathUtils.lerp(from.angle * deg, angle, transition) : angle
+    if (intro) {
+      const stage = smooth((time - 1.65) / 0.75)
+      mid.x = T.MathUtils.lerp(mid.x, s.at, stage)
+      tilt = T.MathUtils.lerp(tilt, s.angle * deg, stage)
+      if (stage > 0) guidance.visible = false
+    }
+    blade.rotation.y = -tilt
+    blade.scale.x = angle === 0 ? Math.max(1, f.length / 165) : 1
+    blade.position
+      .copy(mid)
+      .add(
+        new V(Math.cos(tilt), 0, Math.sin(tilt)).multiplyScalar(
+          angle === 0 ? 0 : gaps[i]?.lanes.size ? -6 : -32,
+        ),
+      )
+    blade.position.y = height * (1 - state.down) + (s?.clearance ?? 0) * state.down + 0.05
+    const turn = (s?.roll ?? 0) - (prior?.roll ?? 0)
+    rollGroup.visible = display && g.滚动箭头 && !!turn && t < 0.34
+    rollGroup.position.set(point.x - 14, f.diameter / 2, 0)
+    rollGroup.rotation.x = (move - 0.5) * turn * deg
+    axes.visible = display && g.局部坐标
+    axes.position.set(0, f.diameter / 2, 0)
+    axes.rotation.x = rr
+    anchor.copy(point).add(new V(53 * Math.cos(angle), 4, 53 * Math.sin(angle)))
+    const info = []
+    if (g.刀刃夹角) info.push(Math.round(angle / deg) + '°')
+    if (g.旋转角度 && turn && t < 0.34) info.push('滚动 ' + turn + '°')
+    if (g.进刀距离 && s?.pitch && !intro) info.push(s.pitch.toFixed(1) + ' mm')
+    label.textContent = guidance.visible ? info.join(' · ') : ''
+    label.hidden = !label.textContent
+    skin.emissive.setHex(g.当前操作 && display && !finish ? 0x341900 : 0)
+    flesh.emissive.setHex(g.切面高亮 ? 0x633719 : 0)
+    const opacity = display && !finish ? Math.max(0.09, 1 / Math.sqrt(s?.before.length || 1)) : 1
+    function place(id: number, r: number, pos: T.Vector3) {
+      ensurePiece(id)
+      const mesh = meshes[id],
+        shadow = shadows[id]
+      mesh.visible = true
+      mesh.rotation.x = r
+      mesh.position.copy(pos)
+      const b = bounds(pieces[id], r)
+      ;(shadow.material as T.MeshBasicMaterial).opacity = opacity
+      shadow.visible = !single
+      shadow.scale.set(b.w * 1.4, b.d * 1.58, 1)
+      shadow.position.set(pos.x + b.x, 0.16, pos.z + b.z)
+      if (
+        f.id === 'carrot' &&
+        pieces[id].box.min[0] <= -f.length / 2 + 0.001 &&
+        !single &&
+        id === 0
+      ) {
+        crown.visible = true
+        crown.position.copy(pos)
+        crown.rotation.x = r
+      }
+    }
+    let width = 459 + Math.max(0, f.diameter - 50) * 1.4
+    const boardDepth = pack.depth + (compare ? f.diameter + 16 : 0)
+    const ease = compare ? 1 : finish && !preview ? arrange : 0
+    wood.scale.x = 1 + Math.max(0, (pack.width + 24) / 340 - 1) * ease
+    wood.scale.z = 1 + Math.max(0, (boardDepth + 25) / 226 - 1) * ease
+    if (single) {
+      const id = results[index % results.length],
+        p = pieces[id]
+      const b = bounds(p, 0)
+      width = Math.max(b.w, b.d, p.box.max[1] - p.box.min[1]) * 2.25
+      place(id, 0, new V(-b.x, -(p.box.min[1] + p.box.max[1]) / 2, -b.z))
+    } else if (compare) {
+      const original = bounds(pieces[0], 0)
+      place(0, 0, new V(0, original.floor, -pack.depth / 2 - 8))
+      results.forEach((id) =>
+        place(
+          id,
+          pack.rotations.get(id)!,
+          pack.positions
+            .get(id)!
+            .clone()
+            .add(new V(0, 0, f.diameter / 2 + 8)),
+        ),
+      )
+      width = Math.max(459, pack.width + 120)
+    } else if (!s) {
+      place(0, 0, new V(0, bounds(pieces[0], 0).floor, 0))
+    } else {
+      const full = finish ? arrange : 0
+      const past = strokes.slice(0, i).flatMap((k) => k.saved)
+      const active = split ? [...s.plus, ...s.minus] : s.before
+      const floor = Math.max(...active.map((id) => bounds(pieces[id], rr).floor))
+      const all = [...past, ...active]
+      const portion = smooth((t - 0.73) / 0.27)
+      for (const id of all) {
+        const piece = pieces[id],
+          positive = s.plus.includes(id)
+        const saved = past.includes(id),
+          released = split && s.saved.includes(id)
+        const removed = split && s.removed.includes(id)
+        if (removed && (s.clearance || portion === 1)) continue
+        if (
+          !removed &&
+          (saved ||
+          released ||
+          finish ||
+          (gaps[i]?.after.has(id) && split) ||
+          gaps[i]?.before.has(id)
+            ? !g.已切部分
+            : !g.剩余食材)
+        )
+          continue
+        const distances = gaps[i]
+        const startGap = distances?.before.get(id) ?? 0
+        const endGap = distances?.after.get(id) ?? startGap
+        const gap =
+          removed || released
+            ? spread * (positive ? 1 : -1) * 7
+            : T.MathUtils.lerp(startGap, endGap, spread)
+        let r = rr
+        const pos = new V(
+          Math.sin(angle) * gap,
+          floor,
+          (angle === 0 ? gap : -Math.cos(angle) * gap) + (distances?.lanes.get(id) ?? 0),
+        )
+        if (prior && distances?.reset && !distances.lanes.size && t < 0.24) {
+          const residual = (distances.old.get(id) ?? 0) * (1 - smooth(t / 0.24))
+          pos.x += Math.sin(prior.angle * deg) * residual
+          pos.z += (prior.angle === 0 ? 1 : -Math.cos(prior.angle * deg)) * residual
+        }
+        if (saved || released) {
+          const dest = pack.saved.get(id) ?? new V(0, floor, -73)
+          const q = saved ? 1 : portion
+          pos.lerp(dest, q)
+          r %= Math.PI * 2
+          if (r > Math.PI) r -= Math.PI * 2
+          r *= 1 - q
+        } else if (removed) {
+          pos.x += (positive ? 1 : -1) * 54 * portion
+        }
+        if (full && !removed) {
+          pos.lerp(pack.positions.get(id)!, full)
+          r %= Math.PI * 2
+          if (r > Math.PI) r -= Math.PI * 2
+          r = T.MathUtils.lerp(r, pack.rotations.get(id)!, full)
+        }
+        if (saved || released || full || removed) pos.y = Math.max(pos.y, bounds(piece, r).floor)
+        place(id, r, pos)
+      }
+      width += Math.max(0, pack.width - 370) * full
+    }
+    if (!single)
+      width = Math.max(width, 342 * wood.scale.x + 112 * wood.scale.z, 310 * wood.scale.z)
+    const follow = g.自动跟随 && ready && display
+    if (follow || following) {
+      const target = follow ? new V(mid.x * 0.77, 24, mid.z) : center
+      camera.position.add(target.clone().sub(controls.target))
+      controls.target.copy(target)
+      following = follow
+      if (follow) width = 338
+    }
+    if (change) view(chosen)
+    if (frameWidth !== width) {
+      frameWidth = width
+      resize()
+    } else render()
+  }
+  return {
+    view,
+    load,
+    draw,
+    zoom(factor: number) {
+      currentScale = T.MathUtils.clamp(camera.zoom * factor, 0.25, 10)
+      camera.zoom = currentScale
+      camera.updateProjectionMatrix()
+      render()
+    },
+    dispose() {
+      observer.disconnect()
+      controls.dispose()
+      sun.shadow.dispose()
+      dispose(scene)
+      renderer.dispose()
+      canvas.remove()
+      label.remove()
+    },
+  }
+}
+export type Viewer = ReturnType<typeof createViewer>

@@ -1,0 +1,46 @@
+<!doctype html>
+<body style="margin: 0">
+  <script type="module">
+    import * as T from 'three'
+    import { foodMaterial, geometry, add, stalk } from '../src/objects.ts'
+    import { foods } from '../src/produce.ts'
+    import { unpackLesson } from '../src/lessonFile.ts'
+    const renderer = new T.WebGLRenderer({
+      antialias: true,
+      alpha: true,
+      preserveDrawingBuffer: true,
+    })
+    renderer.setSize(144, 144)
+    const camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 1200)
+    camera.position.set(-70, 46, 250)
+    camera.lookAt(0, 0, 0)
+    window.photos = async () => {
+      const photos = {}
+      for (const f of foods) {
+        const l = await unpackLesson(
+          await (await fetch('/lessons/' + f.id + '-' + f.cuts[0] + '.bin')).arrayBuffer(),
+        )
+        const scene = new T.Scene(),
+          group = new T.Group()
+        const sun = new T.DirectionalLight(0xfff8ee, 2.6)
+        sun.position.set(-140, 320, 110)
+        scene.add(group, new T.HemisphereLight(0xffffff, 0xffd9ab, 1.6), sun)
+        const mesh = add(group, geometry(l.pieces[0]), [
+          foodMaterial(f, true),
+          foodMaterial(f, false),
+        ])
+        if (f.id === 'carrot') group.add(stalk(f.length))
+        if (['onion', 'tomato', 'bell', 'pepper', 'eggplant', 'garlic', 'king'].includes(f.id))
+          group.rotation.z = f.id === 'eggplant' ? 0.97 : 1.37
+        else group.rotation.z = f.id === 'carrot' ? -0.68 : 0.48
+        if (['lotus', 'pepper', 'bell'].includes(f.id)) group.rotation.y = 0.55
+        const side = Math.max(f.length * 0.94, f.diameter * 1.17)
+        camera.zoom = 2 / side
+        camera.updateProjectionMatrix()
+        renderer.render(scene, camera)
+        photos[f.id] = renderer.domElement.toDataURL('image/webp', 0.95).split(',')[1]
+      }
+      return photos
+    }
+  </script>
+</body>

@@ -1,0 +1,314 @@
+import * as T from 'three'
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
+import type { Food } from './produce.ts'
+import type { Piece } from './engine.ts'
+
+export function add(
+  parent: T.Object3D,
+  g: T.BufferGeometry,
+  m: T.Material | T.Material[],
+  x = 0,
+  y = 0,
+  z = 0,
+) {
+  const shape = new T.Mesh(g, m)
+  shape.position.set(x, y, z)
+  shape.receiveShadow = shape.castShadow = true
+  parent.add(shape)
+  return shape
+}
+const surface = (color: string, roughness = 0.6) => new T.MeshStandardMaterial({ color, roughness })
+function texture(
+  w: number,
+  h: number,
+  draw: (g: CanvasRenderingContext2D, rand: () => number) => void,
+) {
+  const c = document.createElement('canvas')
+  c.width = w
+  c.height = h
+  let seed = 52
+  draw(c.getContext('2d')!, () => (seed = Math.imul(seed, 16807) >>> 0) / 4294967296)
+  const map = new T.CanvasTexture(c)
+  map.colorSpace = T.SRGBColorSpace
+  map.anisotropy = 8
+  return map
+}
+export function softShadow() {
+  const map = texture(128, 128, (g) => {
+    const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64)
+    grad.addColorStop(0, 'rgba(49,24,4,.74)')
+    grad.addColorStop(0.55, 'rgba(52,22,1,.36)')
+    grad.addColorStop(1, 'rgba(45,19,4,0)')
+    g.fillStyle = grad
+    g.fillRect(0, 0, 128, 128)
+  })
+  return new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false })
+}
+export function board() {
+  const group = new T.Group()
+  const map = texture(2048, 1360, (g, r) => {
+    g.fillStyle = '#e5be8c'
+    g.fillRect(0, 0, 2048, 1360)
+    for (let j = 0; j < 10; j++) {
+      g.save()
+      g.translate(0, j * 136)
+      g.beginPath()
+      g.rect(0, 0, 2048, 136)
+      g.clip()
+      g.fillStyle = ['#e7c497', '#e0b984', '#e2bc8d', '#e7c293', '#deba8c'][j % 5]
+      g.fillRect(0, 0, 2048, 136)
+      const amp = 2 + r() * 8,
+        off = r() * 900
+      for (let i = 0; i < 460; i++) {
+        const y = r() * 160 - 12,
+          x0 = r() * 2600 - 650,
+          len = r() * 1900
+        g.strokeStyle =
+          r() > 0.45 ? 'rgba(120,61,13,' + r() * 0.12 + ')' : 'rgba(255,249,207,' + r() * 0.26 + ')'
+        g.lineWidth = 0.4 + r() * 1.7
+        g.beginPath()
+        for (let x = x0; x < x0 + len; x += 12)
+          g.lineTo(
+            x,
+            y + amp * Math.sin(x / 230 + y / 85 + off) + 1.3 * Math.sin(x / 81 + off) + r() * 0.7,
+          )
+        g.stroke()
+      }
+      g.restore()
+    }
+    for (let i = 0; i < 65000; i++) {
+      g.fillStyle = 'rgba(117,63,20,.13)'
+      g.fillRect(r() * 2048, r() * 1360, 1 + r() * 9, 0.9)
+    }
+    for (const [dy, w, color] of [
+      [2, 21, '#edcf9e'],
+      [-3, 15, '#be915c'],
+      [0, 9, '#d0a673'],
+      [4, 6, '#e2bc89'],
+    ] as const) {
+      g.beginPath()
+      g.roundRect(62, 62 + dy, 1924, 1236, 70)
+      g.strokeStyle = color
+      g.lineWidth = w
+      g.stroke()
+    }
+  })
+  const shape = new T.Shape()
+  const w = 170,
+    h = 113,
+    r = 18
+  shape.moveTo(-w + r, -h)
+  shape.lineTo(w - r, -h)
+  shape.quadraticCurveTo(w, -h, w, -h + r)
+  shape.lineTo(w, h - r)
+  shape.quadraticCurveTo(w, h, w - r, h)
+  shape.lineTo(-w + r, h)
+  shape.quadraticCurveTo(-w, h, -w, h - r)
+  shape.lineTo(-w, -h + r)
+  shape.quadraticCurveTo(-w, -h, -w + r, -h)
+  const hole = new T.Path()
+  hole.absarc(-144, 86, 7.5, 0, Math.PI * 2, true)
+  shape.holes.push(hole)
+  const geo = new T.ExtrudeGeometry(shape, {
+    depth: 12,
+    bevelSize: 2.5,
+    bevelThickness: 2.5,
+    bevelSegments: 6,
+  })
+  const uv = geo.getAttribute('uv'),
+    vs = geo.getAttribute('position')
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, vs.getX(i) / 340 + 0.5, vs.getY(i) / 226 + 0.5)
+  const edgeMap = map.clone()
+  edgeMap.repeat.set(0.9, 0.06)
+  edgeMap.offset.set(0.05, 0.43)
+  const edge = new T.MeshStandardMaterial({ map: edgeMap, color: 0xe8d2b9 })
+  add(
+    group,
+    geo,
+    [new T.MeshStandardMaterial({ map, roughness: 0.78 }), edge],
+    0,
+    -14.5,
+  ).rotation.x = -Math.PI / 2
+  const shadow = texture(512, 384, (g) => {
+    g.shadowBlur = 22
+    g.shadowColor = 'rgba(54,36,12,.48)'
+    g.fillStyle = '#886136'
+    g.beginPath()
+    g.roundRect(46, 51, 420, 280, 24)
+    g.fill()
+  })
+  const ground = add(
+    group,
+    new T.PlaneGeometry(415, 310),
+    new T.MeshBasicMaterial({ map: shadow, transparent: true, opacity: 0.74, depthWrite: false }),
+    2,
+    -17.5,
+    5,
+  )
+  ground.rotation.x = -Math.PI / 2
+  ground.castShadow = ground.receiveShadow = false
+  return group
+}
+
+export function cleaver() {
+  const group = new T.Group()
+  const metal = texture(768, 384, (g, r) => {
+    const grad = g.createLinearGradient(0, 0, 730, 270)
+    ;['#90999d', '#c1c8ca', '#f7f8f7', '#b3bec1', '#e2e6e4', '#99a2a7'].forEach((c, i) =>
+      grad.addColorStop(i / 5, c),
+    )
+    g.fillStyle = grad
+    g.fillRect(0, 0, 768, 384)
+    for (let i = 0; i < 3800; i++) {
+      g.fillStyle = r() < 0.5 ? 'rgba(255,255,255,.1)' : 'rgba(7,22,28,.067)'
+      g.fillRect(r() * 768 - 100, r() * 384, r() * 360, 0.65)
+    }
+    g.fillStyle = '#676f72'
+    g.font = 'bold 21px Georgia'
+    g.fillText('CutLab', 570, 87)
+    g.fillStyle = '#e8eeed'
+    g.fillRect(0, 354, 768, 30)
+    g.fillStyle = '#a6afb1'
+    g.fillRect(0, 351, 768, 3)
+  })
+  const path = new T.Shape()
+  path.moveTo(-87, 0)
+  path.lineTo(82, 0)
+  path.quadraticCurveTo(86, 0, 86, 4)
+  path.lineTo(86, 65)
+  path.quadraticCurveTo(86, 69, 82, 69)
+  path.lineTo(-82, 69)
+  path.quadraticCurveTo(-88, 69, -88, 62)
+  path.lineTo(-88, 3)
+  path.closePath()
+  const g = new T.ExtrudeGeometry(path, {
+    depth: 1.6,
+    bevelThickness: 0.45,
+    bevelSize: 0.45,
+    bevelSegments: 3,
+  })
+  const pos = g.getAttribute('position'),
+    uv = g.getAttribute('uv')
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, (pos.getX(i) + 88) / 174, pos.getY(i) / 69)
+  const silver = surface('#9ca6a8', 0.24)
+  add(
+    group,
+    g,
+    [new T.MeshStandardMaterial({ map: metal, roughness: 0.36, metalness: 0.07 }), silver],
+    0,
+    0.45,
+    -1.25,
+  )
+  add(group, new RoundedBoxGeometry(24, 20, 17, 4, 4), silver, 95, 55)
+  const wood = texture(512, 128, (ctx, r) => {
+    ctx.fillStyle = '#473329'
+    ctx.fillRect(0, 0, 512, 128)
+    for (let j = 0; j < 500; j++) {
+      ctx.strokeStyle = r() > 0.5 ? '#130b0540' : '#9e634529'
+      ctx.beginPath()
+      const y = r() * 128
+      ctx.moveTo(0, y)
+      ctx.bezierCurveTo(230, y + r() * 13, 400, y - r() * 10, 512, y)
+      ctx.stroke()
+    }
+  })
+  add(
+    group,
+    new RoundedBoxGeometry(94, 23, 21, 6, 6),
+    new T.MeshStandardMaterial({ map: wood }),
+    152,
+    55,
+  )
+  for (const x of [122, 154, 184])
+    add(group, new T.CylinderGeometry(2.8, 2.8, 21.4, 24), surface('#d9cbab'), x, 55).rotation.x =
+      Math.PI / 2
+  return group
+}
+
+export function stalk(length: number) {
+  const group = new T.Group()
+  for (let i = -3; i <= 3; i++) {
+    const stem = add(
+      group,
+      new T.CylinderGeometry(1.6, 2.9, 17 + Math.cos(i * 7) * 6, 10),
+      surface(i % 2 ? '#659324' : '#8ba832'),
+      -length / 2 - 5,
+      3 * i,
+      Math.sin(i * 3) * 4,
+    )
+    stem.rotation.z = Math.PI / 2 - i * 0.095
+  }
+  return group
+}
+
+export function foodMaterial(f: Food, skin: boolean) {
+  const mat = surface(skin ? f.skin : f.flesh, skin ? 0.66 : 0.58)
+  mat.flatShading = !skin
+  mat.customProgramCacheKey = () => f.id + skin
+  mat.onBeforeCompile = (shader) => {
+    shader.vertexShader =
+      'varying vec3 vLocal;\n' +
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\nvLocal=position;',
+      )
+    const id = f.id
+    const inner =
+      id === 'carrot'
+        ? 'diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.,.49,.088),1.-smoothstep(.32,.36,rad));'
+        : ['onion', 'cabbage', 'leek'].includes(id)
+          ? 'diffuseColor.rgb*=mix(vec3(1.),' +
+            (id === 'onion' ? 'vec3(.53,.22,.56)' : 'vec3(.43,.55,.23)') +
+            ',smoothstep(.76,1.,fract(length(vec2(rad,(along-.5)*2.))*9.)));'
+          : id === 'tomato'
+            ? 'float pocket=rad+.1*cos(ang*4.); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.87,.17,.04),smoothstep(.32,.36,pocket)*(1.-smoothstep(.65,.69,pocket))); diffuseColor.rgb+=vec3(.36,.47,.12)*smoothstep(.77,.9,noise2(p.yz*.52))*step(.35,rad)*step(rad,.64);'
+            : ['cucumber', 'zucchini'].includes(id)
+              ? 'diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.59,.77,.36),1.-smoothstep(.49,.56,rad+.075*cos(3.*ang))); diffuseColor.rgb+=vec3(.33,.26,.22)*smoothstep(.68,.81,noise2(p.yz*.59+vec2(p.x*.05)))*step(rad,.53);'
+              : ''
+    shader.fragmentShader =
+      `varying vec3 vLocal;
+    float hash(vec2 p){return fract(sin(dot(p,vec2(41.7,289.3)))*48913.37);}
+    float noise2(vec2 p){vec2 f=fract(p),h=floor(p);f=f*f*(3.-2.*f);return mix(mix(hash(h),hash(h+vec2(1.,0.)),f.x),mix(hash(h+vec2(0.,1.)),hash(h+1.),f.x),f.y);}
+    ` +
+      shader.fragmentShader.replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+     vec3 p=vLocal;float along=p.x/${f.length.toFixed(2)}+.5;
+     float ang=atan(p.z,p.y);
+     float rad=length(p.yz)/${(f.diameter / 2).toFixed(2)} /${id === 'carrot' ? 'sqrt(max(.015,1.-along))' : '1.'};
+     vec2 st=vec2(p.x+sin(ang*4.+p.x*.2)*.45,ang*20.);
+     float fleck=noise2(st*1.9);
+     float line=noise2(st*vec2(1.7,.12));
+     ${
+       skin
+         ? `diffuseColor.rgb*=.82+.24*noise2(st*.11)+fleck*.13;
+      ${
+        id === 'carrot' || id === 'lotus' || id === 'yam'
+          ? `diffuseColor.rgb*=1.-.35*smoothstep(.72,.95,line);
+      diffuseColor.rgb+=vec3(.17,.103,.042)*smoothstep(.74,.96,noise2((st+vec2(.47,0.))*vec2(1.7,.12)));`
+          : ''
+      }
+      ${['bok', 'shanghai', 'napa', 'spinach'].includes(id) ? 'diffuseColor.rgb=mix(vec3(.64,.78,.42),diffuseColor.rgb,smoothstep(.22,.6,along));diffuseColor.rgb*=.85+.25*noise2(p.xz*.4);' : ''}
+      ${['broccoli', 'cauliflower'].includes(id) ? 'diffuseColor.rgb=mix(vec3(.48,.69,.21),diffuseColor.rgb,smoothstep(.54,.77,along));diffuseColor.rgb*=.72+.44*noise2(p.xz*2.2);' : ''}
+      ${id === 'king' ? 'diffuseColor.rgb*=mix(vec3(1.),vec3(.32,.2,.1),smoothstep(.84,.86,along));' : ''}
+      ${['leek', 'scallion', 'lotus', 'winter', 'pumpkin', 'yam', 'cucumber'].includes(id) ? 'if(along<.0001||along>.9999)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.96,.89,.64),.55);' : ''}
+      ${id === 'potato' ? 'diffuseColor.rgb*=1.-.55*smoothstep(.8,1.,noise2(st*.65));' : ''}`
+         : `${inner} diffuseColor.rgb*=.93+fleck*.08+.045*sin(90.*rad+fleck);`
+     }
+    `,
+      )
+  }
+  return mat
+}
+export function geometry(p: Piece) {
+  const geo = new T.BufferGeometry()
+  geo.setAttribute('position', new T.BufferAttribute(p.vertices, 3))
+  const { skinStart: a, skinEnd: b, indices } = p
+  geo.setIndex(new T.BufferAttribute(indices.slice(a, b), 1))
+  geo.computeVertexNormals()
+  geo.setIndex(new T.BufferAttribute(indices, 1))
+  if (a) geo.addGroup(0, a, 1)
+  if (b > a) geo.addGroup(a, b - a, 0)
+  if (b < indices.length) geo.addGroup(b, indices.length - b, 1)
+  return geo
+}

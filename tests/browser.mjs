@@ -1,0 +1,271 @@
+import { chromium, webkit, firefox } from 'playwright'
+import assert from 'node:assert/strict'
+import { mkdirSync, writeFileSync } from 'node:fs'
+const base = process.env.CUTLAB_URL || 'http://127.0.0.1:5173/'
+const sizes = [
+  [1440, 900],
+  [1280, 720],
+  [1920, 1080],
+  [390, 844],
+  [430, 932],
+  [844, 390],
+]
+const dir = 'evidence'
+mkdirSync(dir, { recursive: true })
+const messages = []
+for (const engine of [chromium, webkit, firefox]) {
+  const name = engine.name()
+  if (process.env.ENGINE && process.env.ENGINE !== name) continue
+  const browser = await engine.launch({
+    args: name === 'chromium' ? ['--enable-unsafe-swiftshader'] : [],
+  })
+  const errors = []
+  const page = await browser.newPage({
+    hasTouch: name === 'webkit',
+    viewport: { width: 1440, height: 900 },
+  })
+  page.setDefaultTimeout(7000)
+  page.on('pageerror', (e) => errors.push(e.message))
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push(m.text().slice(0, 210))
+  })
+  const btn = (n) => page.getByRole('button', { name: n, exact: true })
+  const click = (n) => btn(n).click()
+  const progress = page.locator('.track input')
+  const at = async () => +(await progress.inputValue())
+  const ready = async () => {
+    await page.waitForFunction(
+      () => +document.querySelector('.track input')?.max > 0 && !document.querySelector('.loading'),
+    )
+    await page.waitForTimeout(190)
+  }
+  const shot = async (n, scene = false) => {
+    await page.waitForTimeout(120)
+    const dest = { path: dir + '/' + n + '.png' }
+    await (scene ? page.locator('.scene').screenshot(dest) : page.screenshot(dest))
+  }
+  async function seek(t) {
+    await progress.evaluate((e, v) => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(e, v)
+      e.dispatchEvent(new Event('input', { bubbles: true }))
+    }, String(t))
+    await page.waitForTimeout(110)
+  }
+  const check = async () => {
+    const issues = await page.evaluate(() => [
+      document.documentElement.scrollWidth > innerWidth,
+      ...[
+        ...document.querySelectorAll(
+          '.food,.step,.modes button,.chips button,.play-row,.mobile-select,.top',
+        ),
+      ]
+        .filter((n) => n.clientWidth > 0 && n.scrollWidth > n.clientWidth + 2)
+        .map((n) => n.textContent),
+    ])
+    assert.deepEqual(issues, [false])
+  }
+  try {
+    await page.goto(base)
+    await ready()
+    const render = (await page.locator('canvas').count()) ? 'webgl' : 'text fallback'
+    console.log(name, browser.version(), render)
+    if (name !== 'chromium') {
+      const activate = async (locator) => {
+        if (name !== 'webkit') return locator.click()
+        const b = await locator.boundingBox()
+        await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2)
+        await page.waitForTimeout(200)
+      }
+      await activate(btn('下一刀'))
+      assert.equal(await at(), 2.4)
+      await btn('下一刀').press('Enter')
+      assert.equal(await at(), 5.1)
+      await shot(name)
+      await activate(page.locator('.food').nth(2))
+      await ready()
+      assert.equal(await page.locator('h1').innerText(), '圆片')
+      assert.deepEqual(errors, [])
+      console.log(name, errors)
+      messages.push({ name, version: browser.version(), render, errors })
+      continue
+    }
+    assert.equal(render, 'webgl')
+    for (const [width, height] of sizes) {
+      await page.setViewportSize({ width, height })
+      await page.waitForTimeout(210)
+      await check()
+      await shot('viewport-' + width + 'x' + height)
+      if (width === 390) {
+        await page.locator('.mobile-select button').first().click()
+        await page.locator('dialog .food').nth(1).click()
+        await ready()
+        assert.match(await page.locator('.mobile-select').innerText(), /土豆/)
+        await page.locator('.mobile-select button').last().click()
+        await page.locator('.matches button').filter({ hasText: '切丁' }).first().click()
+        await ready()
+        await click('下一刀')
+        assert.ok((await at()) > 0)
+        await shot('mobile-dice')
+        await page.locator('.mobile-select button').first().click()
+        await page.locator('dialog .food').first().click()
+        await ready()
+      }
+    }
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await click('播放')
+    await page.waitForTimeout(510)
+    await click('暂停')
+    const paused = await at()
+    assert.ok(paused > 0)
+    await page.waitForTimeout(220)
+    assert.equal(paused, await at())
+    await click('重新开始')
+    await click('下一步')
+    assert.equal(await at(), 2.4)
+    await click('上一步')
+    assert.equal(await at(), 0)
+    await click('下一刀')
+    await click('下一刀')
+    await click('上一刀')
+    assert.equal(await at(), 2.4)
+    await click('循环播放')
+    assert.match(await btn('循环播放').getAttribute('class'), /selected/)
+    await click('循环播放')
+    for (const rate of [0.25, 0.5, 1, 1.5, 2])
+      await page.getByLabel('播放速度').selectOption(String(rate))
+    await click('分步教学')
+    await click('播放')
+    await btn('播放').waitFor()
+    assert.ok(Math.abs((await at()) - 3.1) < 0.05)
+    await click('自由观察')
+    for (const [id, t] of [
+      ['preview', 8.6],
+      ['slice', 9.1],
+      ['lift', 9.8],
+      ['rotation', 10.85],
+      ['successive', 19.2],
+      ['result', 500],
+    ]) {
+      await seek(t)
+      await shot('roll-' + id, true)
+    }
+    await click('单块观察')
+    await click('下一块')
+    await shot('isolated', true)
+    await click('前后对比')
+    await shot('compare', true)
+    await click('前后对比')
+    await click('重新开始')
+    for (const c of ['俯视图', '正视图', '侧视图', '厨师视角', '等轴视角']) {
+      await page.locator('.camera').click()
+      await page.locator('.preset button').filter({ hasText: c }).click()
+      await shot('camera-' + c, true)
+    }
+    await click('放大')
+    await click('缩小')
+    await click('重置视角')
+    await click('教学辅助')
+    await page.getByLabel('局部坐标').check()
+    await click('恢复默认')
+    await click('教学辅助')
+    await click('收藏课程')
+    await click('我的收藏')
+    assert.ok(await page.locator('.matches button').count())
+    await click('关闭')
+    await click('刀法图鉴')
+    await page.locator('dialog input').fill('咖喱土豆')
+    await page.locator('.matches button').first().click()
+    await ready()
+    assert.equal(await page.locator('h1').innerText(), '滚刀块')
+    await click('适用菜肴')
+    assert.match(await page.locator('.dishes').innerText(), /咖喱/)
+    await seek(9.1)
+    await shot('potato-roll', true)
+    await click('播放')
+    await click('切丁')
+    await ready()
+    assert.equal(await at(), 0)
+    await seek(24.6)
+    await shot('potato-sticks', true)
+    await seek(500)
+    await shot('potato-dice', true)
+    await click('播放')
+    await page.locator('.food').nth(2).click()
+    await ready()
+    assert.equal(await at(), 0)
+    await seek(500)
+    await shot('lotus-round', true)
+    await click('单块观察')
+    await page.locator('.camera').click()
+    await page.locator('.preset button').filter({ hasText: '侧视图' }).click()
+    await shot('lotus-holes', true)
+    await click('重置视角')
+    await page.locator('.food').first().click()
+    await ready()
+    await click('菱形片')
+    await ready()
+    await seek(500)
+    await shot('diamond', true)
+    await click('自由实验')
+    await ready()
+    await click('执行切割')
+    await ready()
+    await click('120°')
+    await click('执行切割')
+    await ready()
+    await shot('experiment')
+    assert.match(await page.locator('.lab').innerText(), /已执行 2 刀/)
+    await click('撤销')
+    await ready()
+    assert.match(await page.locator('.lab').innerText(), /已执行 1 刀/)
+    await click('重做')
+    await ready()
+    assert.match(await page.locator('.lab').innerText(), /已执行 2 刀/)
+    await click('刀工课堂')
+    await ready()
+    await page.locator('.food').first().click()
+    await ready()
+    const fps = await page.evaluate(async () => {
+      const dt = [],
+        start = performance.now()
+      document.querySelector('.play').click()
+      let last = start
+      while (performance.now() - start < 4000) {
+        await new Promise((r) => requestAnimationFrame(r))
+        const t = performance.now()
+        dt.push(t - last)
+        last = t
+      }
+      document.querySelector('.play').click()
+      const gl = document.querySelector('canvas').getContext('webgl2')
+      const ext = gl.getExtension('WEBGL_debug_renderer_info')
+      return {
+        rafHz: Math.round((1000 * dt.length) / (last - start)),
+        p95: Math.round(dt.sort((a, b) => a - b)[Math.floor(dt.length * 0.95)]),
+        gpu: ext && gl.getParameter(ext.UNMASKED_RENDERER_WEBGL),
+      }
+    })
+    console.log('frame sample', fps)
+    const fallback = await browser.newPage()
+    await fallback.addInitScript(() => {
+      const get = HTMLCanvasElement.prototype.getContext
+      HTMLCanvasElement.prototype.getContext = function (type, ...args) {
+        return type === 'webgl2' ? null : get.apply(this, [type, ...args])
+      }
+    })
+    await fallback.goto(base)
+    await fallback.locator('.fallback').waitFor({ timeout: 6000 })
+    await fallback.getByLabel('下一刀').click()
+    await fallback.close()
+    messages.push({ name, version: browser.version(), render, errors, fps })
+    console.log(errors)
+    assert.deepEqual(errors, [])
+  } catch (e) {
+    console.error(name, e, errors)
+    await page.screenshot({ path: dir + '/failure-' + name + '.png' }).catch(() => {})
+    process.exitCode = 1
+  } finally {
+    await browser.close()
+  }
+}
+writeFileSync(dir + '/browser.json', JSON.stringify(messages, null, 2))
