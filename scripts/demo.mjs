@@ -36,11 +36,16 @@ try {
   await p.goto(process.env.CUTLAB_URL || 'http://127.0.0.1:5173/')
   await p.waitForSelector('.canvas canvas')
   for (const [f, method, seconds] of [
-    [0, '滚刀块', 20],
-    [2, '圆片', 9],
-    [1, '切丁', 15],
+    ['胡萝卜', '滚刀块', 20],
+    ['莲藕', '圆片', 9],
+    ['土豆', '切丁', 15],
+    ['杏鲍菇', '纵切长片', 7],
+    ['大白菜·单叶', '宽叶切块', 6],
+    ['大白菜·半颗', '留根切块', 7],
+    ['大白菜·整颗', '对半切', 4],
+    ['牛外脊', '横切肉条', 6],
   ]) {
-    await p.locator('.food').nth(f).click()
+    await p.locator('.food').filter({ hasText: f }).click()
     await p.locator('.chips button').filter({ hasText: method }).first().click()
     await p.waitForFunction(
       () => document.querySelector('.track input').max > 0 && !document.querySelector('.loading'),
