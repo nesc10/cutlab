@@ -86,7 +86,7 @@ for (const engine of [chromium, webkit, firefox]) {
   try {
     await page.goto(base)
     await ready()
-    assert.equal(await page.title(), 'Cutlab')
+    assert.equal(await page.title(), 'Cutlab · 3D 交互式刀工课堂')
     assert.equal(await page.locator('.brand').innerText(), 'Cutlab')
     const navigation = ['刀工课堂', '自由实验']
     assert.deepEqual(await page.locator('nav button').allTextContents(), navigation)
@@ -567,6 +567,20 @@ for (const engine of [chromium, webkit, firefox]) {
     await fallback.locator('.fallback').waitFor({ timeout: 6000 })
     await fallback.getByLabel('下一刀').click()
     await fallback.close()
+    const deep = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+    const deepErrors = []
+    deep.on('pageerror', (e) => deepErrors.push(e.message))
+    await deep.goto(base + '?food=beef&cut=meatSlice')
+    await deep.waitForFunction(
+      () => +document.querySelector('.track input')?.max > 0 && !document.querySelector('.loading'),
+    )
+    assert.equal(await deep.locator('h1').innerText(), '逆纹切片')
+    assert.equal(new URL(deep.url()).search, '?food=beef&cut=meatSlice')
+    await deep.goto(base + '?food=pumpkinHalf&lab=1')
+    await deep.waitForSelector('.lab')
+    assert.match(await deep.locator('.lab-title').innerText(), /南瓜·半个/)
+    assert.deepEqual(deepErrors, [])
+    await deep.close()
     messages.push({ name, version: browser.version(), render, errors, fps })
     console.log(errors)
     assert.deepEqual(errors, [])

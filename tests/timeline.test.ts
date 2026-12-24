@@ -3,8 +3,9 @@ import assert from 'node:assert/strict'
 import Module from 'manifold-3d'
 import { buildLesson, cutRange } from '../src/engine.ts'
 import { foods } from '../src/produce.ts'
-import { methods } from '../src/catalog.ts'
+import { methods, safetyVideo } from '../src/catalog.ts'
 import { sample, stops, jump, lessonSteps, separations } from '../src/timeline.ts'
+import { formatRoute, parseRoute } from '../src/url.ts'
 
 const api = await Module()
 api.setup()
@@ -16,10 +17,48 @@ test('lesson index links ingredients to named methods, teaching sizes and refere
     for (const c of f.cuts) {
       keys.add(c)
       assert.ok(methods[c].size && methods[c].level)
-      assert.equal(new URL(methods[c].source).protocol, 'https:')
+      const sourceUrl = new URL(methods[c].source)
+      assert.equal(sourceUrl.protocol, 'https:')
+      assert.notEqual(sourceUrl.hostname, 'www.youtube.com')
+      if (methods[c].video) {
+        const videoUrl = new URL(methods[c].video!)
+        assert.equal(videoUrl.protocol, 'https:')
+      }
     }
   }
+  assert.equal(new URL(safetyVideo).protocol, 'https:')
   assert.deepEqual([...keys].sort(), Object.keys(methods).sort())
+})
+
+test('URL route parsing restores valid lessons, lab mode and safe defaults', () => {
+  assert.deepEqual(parseRoute('', foods), {
+    food: foods[0],
+    cut: 'roll',
+    lab: false,
+    mode: '自动演示',
+  })
+  const beef = foods.find((f) => f.id === 'beef')!
+  assert.deepEqual(parseRoute('?food=beef&cut=meatSlice&mode=step', foods), {
+    food: beef,
+    cut: 'meatSlice',
+    lab: false,
+    mode: '分步教学',
+  })
+  assert.deepEqual(parseRoute('?food=beef&cut=nonexistent&lab=1', foods), {
+    food: beef,
+    cut: beef.cuts[0],
+    lab: true,
+    mode: '自动演示',
+  })
+  assert.deepEqual(parseRoute('?food=unknown&cut=dice', foods), {
+    food: foods[0],
+    cut: 'dice',
+    lab: false,
+    mode: '自动演示',
+  })
+  assert.equal(formatRoute(foods[0], 'roll', false, foods[0]), '')
+  assert.equal(formatRoute(beef, 'meatSlice', false, foods[0]), '?food=beef&cut=meatSlice')
+  assert.equal(formatRoute(foods[0], 'roll', true, foods[0]), '?food=carrot&lab=1')
 })
 test('replay, reverse navigation and exact contact instants', () => {
   const l = buildLesson(api, foods[0], 'roll')

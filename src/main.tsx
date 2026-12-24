@@ -40,13 +40,15 @@ import {
   Scale3d,
   ArrowRight,
   ChartNoAxesColumnIncreasing,
+  Link2,
 } from 'lucide-react'
 import { foods, type Food } from './produce.ts'
-import { methods, safety, safetyLink, meatSafety, meatSafetyLink } from './catalog.ts'
+import { methods, safety, safetyLink, safetyVideo, meatSafety, meatSafetyLink } from './catalog.ts'
 import { cameras, guides as defaults, type CameraName, type Inspect } from './settings.ts'
 import { sample } from './timeline.ts'
 import { cutRange, type Manual } from './engine.ts'
 import { useLesson } from './useLesson.ts'
+import { formatRoute, parseRoute, routeModes as modes, type RouteMode as Mode } from './url.ts'
 import './style.css'
 
 function Icon({
@@ -95,8 +97,6 @@ function clock(t: number) {
 function Thumb({ food }: { food: Food }) {
   return <img src={import.meta.env.BASE_URL + 'produce/' + food.id + '.webp'} alt="" />
 }
-const modes = ['自动演示', '分步教学', '自由观察'] as const
-type Mode = (typeof modes)[number]
 const foodKeywords = (f: Food) =>
   [
     f.name,
@@ -119,10 +119,13 @@ const keyFor = (f: Food, c: string) => f.id + '-' + c
 const lessons = foods.flatMap((f) => f.cuts.map((c) => ({ f, c, key: keyFor(f, c) })))
 const speeds = [0.25, 0.5, 1, 1.5, 2]
 function App() {
-  const [food, choose] = useState(foods[0]),
-    [cut, method] = useState('roll')
-  const [mode, changeMode] = useState<Mode>(modes[0]),
-    [lab, setLab] = useState(false)
+  const initial = useMemo(() => parseRoute(window.location.search, foods), [])
+  const [food, choose] = useState(initial.food),
+    [cut, method] = useState(initial.cut)
+  const [mode, changeMode] = useState<Mode>(initial.mode),
+    [lab, setLab] = useState(initial.lab)
+  const [copied, setCopied] = useState(false)
+  const copyTimer = useRef<number | undefined>(undefined)
   const [popup, open] = useState(''),
     [dialog, show] = useState(''),
     [immersive, expand] = useState(false)
@@ -142,8 +145,8 @@ function App() {
     [cursor, seekHistory] = useState(0)
   const [manual, setManual] = useState<Manual>({
     angle: 45,
-    turn: 90,
-    at: initialPosition(foods[0]),
+    turn: initial.lab ? 0 : 90,
+    at: initialPosition(initial.food),
   })
   function initialPosition(f: Food) {
     return Math.round(f.length * 0.26)
@@ -181,6 +184,27 @@ function App() {
   useEffect(() => {
     sidebar.current?.querySelector('.food.chosen')?.scrollIntoView({ block: 'nearest' })
   }, [food])
+  useEffect(() => {
+    const query = formatRoute(food, cut, lab, foods[0])
+    if (window.location.search !== query) {
+      window.history.replaceState(null, '', window.location.pathname + query + window.location.hash)
+    }
+  }, [food, cut, lab])
+  useEffect(() => () => window.clearTimeout(copyTimer.current), [])
+  function copyLink() {
+    const href = window.location.href
+    const finish = () => {
+      setCopied(true)
+      window.clearTimeout(copyTimer.current)
+      copyTimer.current = window.setTimeout(() => setCopied(false), 1600)
+    }
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard
+        .writeText(href)
+        .then(finish)
+        .catch(() => {})
+    }
+  }
   useEffect(() => {
     if (l && !lab) {
       const items = [key, ...read('history').filter((e) => e !== key)].slice(0, 20)
@@ -495,11 +519,19 @@ function App() {
       <a href={food.meat?.source ?? current.source} target="_blank" rel="noreferrer">
         {food.meat ? '部位参考' : '刀法参考'} <ArrowUpRight />
       </a>
+      {current.video && (
+        <a href={current.video} target="_blank" rel="noreferrer">
+          中文视频参考 <ArrowUpRight />
+        </a>
+      )}
       {food.meat && (
         <a href={meatSafetyLink} target="_blank" rel="noreferrer">
           生熟分开 <ArrowUpRight />
         </a>
       )}
+      <a href={safetyVideo} target="_blank" rel="noreferrer">
+        握刀安全视频 <ArrowUpRight />
+      </a>
       <a href={safetyLink} target="_blank" rel="noreferrer">
         安全参考 <ArrowUpRight />
       </a>
@@ -679,9 +711,18 @@ function App() {
               <ChartNoAxesColumnIncreasing />
               {current.level}
             </span>
-            <Icon title={saved ? '取消收藏' : '收藏课程'} action={mark} selected={saved}>
-              <Bookmark fill={saved ? 'currentColor' : 'none'} />
-            </Icon>
+            <div className="title-actions">
+              <Icon
+                title={copied ? '已复制链接' : '复制课程链接'}
+                action={copyLink}
+                selected={copied}
+              >
+                {copied ? <Check /> : <Link2 />}
+              </Icon>
+              <Icon title={saved ? '取消收藏' : '收藏课程'} action={mark} selected={saved}>
+                <Bookmark fill={saved ? 'currentColor' : 'none'} />
+              </Icon>
+            </div>
           </div>
           {mode !== '分步教学' && <p>{current.goal}</p>}
         </div>
@@ -1138,6 +1179,9 @@ function App() {
                 {safety}{' '}
                 动画为说明切面关系会保留分片的相对位置。实际操作请小批放平，勿整摞翻切。所有尺寸均为教学示例。
               </p>
+              <a href={safetyVideo} target="_blank" rel="noreferrer">
+                握刀安全视频 <ArrowUpRight />
+              </a>
               <a href={safetyLink} target="_blank" rel="noreferrer">
                 查阅刀具安全资料 <ArrowUpRight />
               </a>

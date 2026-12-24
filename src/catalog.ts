@@ -6,6 +6,7 @@ export type Method = {
   error: string
   source: string
   alias?: string
+  video?: string
 }
 const k = 'https://www.kewpie.co.jp/recipes/cut/'
 const book = 'https://www.tup.tsinghua.edu.cn/upload/books/yz/035540-01.pdf'
@@ -22,6 +23,7 @@ const method = (
   error: string,
   source: string | number,
   alias?: string,
+  video?: string,
 ): Method => ({
   name,
   level: ['入门', '基础', '进阶'][level],
@@ -30,6 +32,7 @@ const method = (
   error,
   source: typeof source === 'string' ? source : k + 'cut' + String(source).padStart(2, '0') + '/',
   alias,
+  video,
 })
 export const methods: Record<string, Method> = {
   thickRound: method(
@@ -76,6 +79,7 @@ export const methods: Record<string, Method> = {
     '纹路发生变化时先停刀，重新调整肉块的朝向。',
     'https://recipes.co.nz/learn/cutting-meat-against-the-grain',
     '横纹切片 横切肉片 断纹切',
+    'https://www.bilibili.com/video/BV1F8o5BEEQF/?t=436',
   ),
   meatStrip: method(
     '横切肉条',
@@ -138,6 +142,7 @@ export const methods: Record<string, Method> = {
     '先看花球之间的空隙。紧密相连时只划开分枝的茎部，再用手掰开，避免切碎花蕾。',
     'https://www.kikkoman.co.jp/homecook/tsushin/tips0025/',
     '西兰花分朵',
+    'https://www.bilibili.com/video/BV15gZzYXE4N/?t=276',
   ),
   accordion: method(
     '蓑衣刀',
@@ -145,7 +150,7 @@ export const methods: Record<string, Method> = {
     '在直黄瓜的一侧斜切，翻面再横切，两侧都保留底部连接。',
     '示例间距 5 mm，底部留 15 mm',
     '两侧放等高筷子帮助限深。翻面前先把刀移开。动画用窄槽显示刀缝，不演示拉伸。',
-    'https://www.youtube.com/watch?v=yn4IUOO_h_Q',
+    'https://m.meishichina.com/recipe/60282/',
     '蓑衣黄瓜',
   ),
   linked: method(
@@ -192,6 +197,7 @@ export const methods: Record<string, Method> = {
     '只斜切一次会得到椭圆片，需再沿长轴切片。',
     'https://www.xiachufang.com/recipe/101780603/',
     '象眼片',
+    'https://www.bilibili.com/video/BV1F8o5BEEQF/?t=55',
   ),
   stick: method(
     '切条',
@@ -219,6 +225,7 @@ export const methods: Record<string, Method> = {
     '少量叠齐，错位会使丝条粗细不一。',
     5,
     '细丝 火柴棒切 Julienne 姜丝',
+    'https://www.bilibili.com/video/BV15gZzYXE4N/?t=108',
   ),
   half: method(
     '对半切',
@@ -352,6 +359,7 @@ export const methods: Record<string, Method> = {
     '椒壁有弧度，分瓣放稳再切。',
     'https://www.thekitchn.com/how-to-cut-a-bell-pepper-23579665',
     '彩椒丁 切丁 青椒丁',
+    'https://www.bilibili.com/video/BV1F8o5BEEQF/?t=99',
   ),
   pepper: method(
     '纵切椒丝',
@@ -361,6 +369,7 @@ export const methods: Record<string, Method> = {
     '先清去残籽和白筋。外皮朝下，每次取一瓣放稳再切。',
     1,
     '青椒丝',
+    'https://www.bilibili.com/video/BV15gZzYXE4N/?t=255',
   ),
   baton: method(
     '规整粗条',
@@ -388,3 +397,4 @@ export const safety =
   '砧板下垫湿布防滑，食材擦干放稳。扶菜时指尖内扣，拇指收好。先提刀，再移动食材。'
 export const safetyLink =
   'https://homegrown.extension.ncsu.edu/2019/08/10/how-to-cut-with-a-chefs-knife/'
+export const safetyVideo = 'https://www.bilibili.com/video/BV1ZR786ZEH4/?t=44'
