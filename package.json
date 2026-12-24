@@ -5,10 +5,12 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build --base=./",
+    "build": "tsc --noEmit && npm run bake && vite build --base=./",
     "preview": "vite preview",
     "test": "node --experimental-strip-types --test tests/*.test.ts",
-    "browser": "node tests/browser.mjs"
+    "browser": "node tests/browser.mjs",
+    "bake": "node --experimental-strip-types scripts/bake.mjs",
+    "predev": "node --experimental-strip-types scripts/bake.mjs"
   },
   "dependencies": {
     "lucide-react": "^1.96.0",
