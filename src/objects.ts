@@ -287,6 +287,7 @@ function leafPattern(id: string) {
 export function foodMaterial(f: Food, skin: boolean) {
   const mat = surface(skin ? f.skin : f.flesh, skin ? 0.66 : 0.58)
   if (f.meat) mat.roughness = 0.46
+  if (skin && ['pepper', 'bell'].includes(f.id)) mat.roughness = 0.31
   mat.flatShading = !skin
   mat.customProgramCacheKey = () => f.id + skin
   mat.onBeforeCompile = (shader) => {
@@ -341,7 +342,6 @@ export function foodMaterial(f: Food, skin: boolean) {
       ${id === 'onion' ? 'diffuseColor.rgb*=.78+.32*noise2(vec2(p.x*.031,ang*36.))+.16*sin(ang*15.);diffuseColor.rgb=mix(vec3(.78,.51,.52),diffuseColor.rgb,smoothstep(.02,.15,along));' : ''}
       ${id === 'tomato' ? 'diffuseColor.rgb=mix(vec3(.62,.37,.07),diffuseColor.rgb,smoothstep(.002,.018,along+.004*sin(ang*5.)));' : ''}
       ${['cucumber', 'zucchini'].includes(id) ? 'diffuseColor.rgb*=.67+.43*noise2(vec2(p.x*.035,ang*16.))+.24*smoothstep(.66,.91,fleck)+.12*sin(ang*13.);' : ''}
-      ${['pepper', 'bell'].includes(id) ? 'if(along<.001 || along>.999)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.9,.78,.36),.35);' : ''}
       ${['broccoli', 'cauliflower'].includes(id) ? 'diffuseColor.rgb=mix(vec3(.48,.69,.21),diffuseColor.rgb,smoothstep(.54,.77,along));diffuseColor.rgb*=.72+.44*noise2(p.xz*2.2);' : ''}
       ${
         id === 'king'
@@ -354,9 +354,54 @@ export function foodMaterial(f: Food, skin: boolean) {
         diffuseColor.rgb = mix(stem,top,cap);`
           : ''
       }
-      ${['leek', 'scallion', 'lotus', 'winter', 'pumpkin', 'yam', 'cucumber', 'zucchini', 'lettuce'].includes(id) ? 'if(along<.0001||along>.9999)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.96,.89,.64),.55);' : ''}
+      ${['lotus', 'pumpkin', 'yam', 'cucumber', 'zucchini', 'lettuce'].includes(id) ? 'if(along<.0001||along>.9999)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.96,.89,.64),.55);' : ''}
       ${id === 'potato' ? 'diffuseColor.rgb*=1.-.55*smoothstep(.8,1.,noise2(st*.65));' : ''}`
            : `${inner} diffuseColor.rgb*=.93+fleck*.08+.045*sin(90.*rad+fleck);`
+     }
+     ${
+       id === 'leek' || id === 'scallion'
+         ? `
+       float leaf=smoothstep(${id === 'leek' ? '.32,.7' : '.14,.46'},along+.022*sin(ang*4.));
+       vec3 sheath=mix(vec3(.961,.92,.689),vec3(.442,.665,.167),min(1.,leaf*2.6));
+       vec3 tip=mix(vec3(.085,.312,.035),vec3(.026,.135,.022),smoothstep(.52,.99,along));
+       diffuseColor.rgb=mix(sheath,tip,smoothstep(.18,1.,leaf))*(.91+.12*noise2(vec2(ang*39.,p.x*.03)));
+       if(along<.078) diffuseColor.rgb=vec3(.61,.423,.223);
+       ${skin ? '' : 'diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.935,.43),.23);diffuseColor.rgb*=.75+.24*smoothstep(.1,.29,fract(rad*4.));'}
+     `
+         : ''
+     }
+     ${
+       id === 'winter'
+         ? `
+       float r=length(p.xz);
+       float pulp=1.-smoothstep(22.,26.,r+noise2(p.xz*.31)*2.);
+       vec3 winter=mix(vec3(.92,.936,.746),vec3(.587,.801,.337),smoothstep(62.,75.,r));
+       vec2 grain=vec2(atan(p.z,p.x)*2.33+.25*noise2(p.xz*.22),r*.15);
+       grain.x+=.42*floor(grain.y);
+       float seed=(1.-smoothstep(.28,.4,length((fract(grain)-.5)*vec2(1.4,.89))))*step(8.,r);
+       vec3 fibres=mix(vec3(.72,.65,.39),vec3(.98,.83,.46),seed);
+       fibres*=.76+.28*noise2(p.xz*.47);
+       winter=mix(winter,fibres,pulp);
+       vec3 rind=vec3(.032,.126,.043)*(.6+.9*noise2(p.xz*.43+p.y*.1))+.085*smoothstep(.57,.9,fleck);
+       diffuseColor.rgb=mix(winter,rind,smoothstep(73.,74.5,r));`
+         : ''
+     }
+     ${
+       id === 'pepper' || id === 'bell'
+         ? `
+       if(along<.1 || (along<.195 && rad<.4)){
+         diffuseColor.rgb = vec3(.132,.235,.018)*(.82+line*.56);
+       } else if(along<.47 && rad<.38 && along>.205){
+         vec2 seed = vec2(ang*3.3,p.x*.31);
+         seed.x += .42*floor(seed.y)+.31*noise2(p.yz*.29);
+         float dots = 1.-smoothstep(.31,.45,length(fract(seed)-.5));
+         diffuseColor.rgb = mix(vec3(.69,.52,.23),vec3(.99,.89,.64),dots);
+       } else {
+         float ribs=pow(.5-.5*cos(4.*ang+.18*along),6.);
+         float inside=(1.-smoothstep(.63,.82,rad+.125*ribs))*smoothstep(.18,.26,along)*(1.-smoothstep(.85,.98,along));
+         diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.89,.79,.381),(.32+.54*ribs)*inside);
+       }`
+         : ''
      }
     `,
       )

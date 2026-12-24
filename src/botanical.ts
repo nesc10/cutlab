@@ -180,24 +180,171 @@ export function shanghaiBokChoy(api: ManifoldToplevel, f: Food) {
   return result
 }
 
-export function pepperWall(api: ManifoldToplevel, f: Food) {
-  const wall = sweep(
-    api,
-    25,
-    40,
-    (i, a) => {
-      const t = i / 24,
-        w = Math.sin(a),
-        v = Math.cos(a)
-      const width = f.diameter * 0.39 * (f.id === 'pepper' ? 1.06 - 0.19 * t : 1)
-      const y = 3 * w * w + (f.id === 'pepper' ? 2.4 : 3.25) * Math.sign(v) * Math.abs(v) ** 0.35
-      return [f.length * (t - 0.5), y + 0.5 * Math.sin(t * 8 + w * 5), width * w]
-    },
+// The white sheath branches into three tapering hollow leaves.
+export function greenOnion(api: ManifoldToplevel, f: Food) {
+  const large = f.id === 'leek'
+  const start = -f.length / 2,
+    r = f.diameter / 2
+  const branch = large ? 24 : -36
+  const rows = [
+    [15, 0.39],
+    [17, 0.74],
+    [21, 0.96],
+    [28, 1],
+    [38, 0.88],
+    [46, 0.78],
+    [branch - start - 7, 0.81],
+    [branch - start + 6, 0.72],
+    [branch - start + 12, 0.46],
+  ]
+  const parts = [
+    sweep(api, rows.length, 24, (i, a) => {
+      const [x, radius] = rows[i]
+      return [
+        start + x,
+        r * radius * Math.cos(a),
+        r * radius * Math.sin(a) + 1.5 * Math.sin(x * 0.064),
+      ]
+    }),
+  ]
+  for (let j = 0; j < 7; j++) {
+    const theta = (j * tau) / 7
+    parts.push(
+      sweep(api, 6, 7, (i, a) => {
+        const t = i / 5,
+          radius = (0.22 + 0.36 * t) * (large ? 1.4 : 1)
+        return [
+          start + 2.1 * (j % 3) + (18 - 2.1 * (j % 3)) * t,
+          (r * 0.22 + 2 * (1 - t)) * Math.cos(theta) + radius * Math.cos(a),
+          1 +
+            (r * 0.21 + 6 * (1 - t)) * Math.sin(theta) +
+            radius * Math.sin(a) +
+            0.65 * Math.sin(i * 1.63 + j),
+        ]
+      }),
+    )
+  }
+  for (let j = -1; j <= 1; j++) {
+    const length = -start - branch - (j === 1 ? 24 : j === -1 ? 11 : 0)
+    const leaf = sweep(
+      api,
+      26,
+      16,
+      (i, a) => {
+        const inside = i >= 13,
+          t = (inside ? 25 - i : i) / 12
+        const reach = t * (0.35 + 0.65 * ease(t / 0.58))
+        const radius =
+          r *
+          (j === 0 ? 0.56 : 0.47) *
+          (1 - 0.29 * t - 0.43 * ease((t - 0.83) / 0.17)) *
+          (inside ? 0.66 : 1)
+        const spread = j * (r * 0.38 + (large ? 31 : 22) * reach)
+        const curve = Math.sin(6 * t + j) * t * 3.8
+        return [
+          branch + length * t,
+          radius * Math.cos(a) - r * 0.55 * t + (j === 0 ? 3.6 : -1) * Math.sin(Math.PI * t),
+          spread + curve + radius * Math.sin(a),
+        ]
+      },
+      true,
+    )
+    parts.push(leaf)
+  }
+  const bunch = api.Manifold.union(parts)
+  const result = bunch.asOriginal()
+  bunch.delete()
+  parts.forEach((p) => p.delete())
+  return result
+}
+
+// The shoulder folds back around the stem. The blind cavity folds around
+// the placenta, leaving the centre attached only at the stem end.
+export function wholePepper(api: ManifoldToplevel, f: Food) {
+  const green = f.id === 'pepper'
+  function surface(rows: number[][], inside: boolean) {
+    return sweep(api, rows.length, 56, (i, a) => {
+      const [t, width] = rows[i]
+      const stem = !inside && i <= 5
+      const core = inside && i < 5
+      const lobe = (1 + Math.cos(4 * a + 0.18 * t)) / 2
+      const dip = (1 - lobe) ** 3
+      const ridge = stem ? 0.05 * Math.cos(6 * a) : (core ? 0.04 : 0.15) * (0.42 - dip)
+      const taper = green ? 1.07 - 0.235 * t : 1.035 - 0.105 * t
+      const radius =
+        f.diameter *
+        0.5 *
+        width *
+        taper *
+        (1 + ridge + 0.043 * Math.sin(3 * a - 3 * t) + 0.015 * Math.cos(a * 7 + t))
+      const bend = stem ? (1 - t / 0.2) ** 2 : 0
+      const end =
+        !stem && !core
+          ? 0.061 * width * dip * (ease((0.32 - t) / 0.16) - ease((t - 0.72) / 0.19))
+          : 0
+      return [
+        (t + end - 0.5) * f.length,
+        radius * Math.cos(a) + 18 * bend,
+        radius * Math.sin(a) - 8 * bend,
+      ]
+    })
+  }
+  const outer = surface(
+    [
+      [0, 0.094],
+      [0.047, 0.12],
+      [0.104, 0.136],
+      [0.14, 0.158],
+      [0.156, 0.23],
+      [0.178, 0.36],
+      [0.15, 0.45],
+      [0.124, 0.56],
+      [0.119, 0.67],
+      [0.139, 0.785],
+      [0.191, 0.891],
+      [0.263, 0.94],
+      [0.365, 0.952],
+      [0.49, 0.942],
+      [0.64, 0.946],
+      [0.763, 0.939],
+      [0.845, 0.921],
+      [0.91, 0.86],
+      [0.962, 0.764],
+      [0.992, 0.62],
+      [1, 0.48],
+      [0.993, 0.32],
+      [0.967, 0.19],
+      [0.946, 0.064],
+    ],
     false,
+  )
+  const voidShape = surface(
+    [
+      [0.466, 0.05],
+      [0.452, 0.19],
+      [0.397, 0.326],
+      [0.327, 0.34],
+      [0.26, 0.29],
+      [0.231, 0.435],
+      [0.209, 0.59],
+      [0.23, 0.69],
+      [0.265, 0.75],
+      [0.359, 0.79],
+      [0.49, 0.793],
+      [0.647, 0.789],
+      [0.778, 0.787],
+      [0.86, 0.731],
+      [0.904, 0.635],
+      [0.929, 0.473],
+      [0.916, 0.303],
+      [0.883, 0.15],
+      [0.88, 0.04],
+    ],
     true,
   )
-  const result = wall.asOriginal()
-  wall.delete()
+  const stock = outer.subtract(voidShape)
+  const result = stock.asOriginal()
+  for (const solid of [outer, voidShape, stock]) solid.delete()
   return result
 }
 

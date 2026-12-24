@@ -1,4 +1,11 @@
-import { kingOyster, flatLeaf, cabbageHead, shanghaiBokChoy, pepperWall } from './botanical.ts'
+import {
+  greenOnion,
+  kingOyster,
+  flatLeaf,
+  cabbageHead,
+  shanghaiBokChoy,
+  wholePepper,
+} from './botanical.ts'
 import type { Manifold, ManifoldToplevel, Vec3 } from 'manifold-3d'
 
 export type Food = {
@@ -87,10 +94,7 @@ export const foods: Food[] = [
 ]
 
 export const deg = Math.PI / 180
-export function preparation(f: Food, cut: string) {
-  return cut === 'pepper' ? '去头尾、去籽和白筋，纵向剖开。取一片展开的椒壁，平放后切丝。' : f.prep
-}
-export function model(api: ManifoldToplevel, f: Food, cut?: string): Manifold {
+export function model(api: ManifoldToplevel, f: Food): Manifold {
   const { Mesh, Manifold: M } = api,
     { length: L, diameter: D, id } = f
   if (['king', 'napa', 'bok', 'spinach'].includes(id)) {
@@ -100,7 +104,17 @@ export function model(api: ManifoldToplevel, f: Food, cut?: string): Manifold {
     return stock
   }
   if (['napaHead', 'napaHalf', 'cabbage'].includes(id)) return cabbageHead(api, f)
-  if (cut === 'pepper') return pepperWall(api, f)
+  if (id === 'pepper' || id === 'bell') return wholePepper(api, f)
+  if (id === 'scallion' || id === 'leek') return greenOnion(api, f)
+  if (id === 'winter') {
+    // A thick crosswise market slice rests on the cut face.
+    const disk = M.cylinder(28, L / 2, L / 2, 96, true)
+    const flat = disk.rotate(90, 0, 0)
+    const result = flat.asOriginal()
+    flat.delete()
+    disk.delete()
+    return result
+  }
   if (id === 'shanghai') return shanghaiBokChoy(api, f)
   if (['broccoli', 'cauliflower'].includes(id)) return floretModel(api)
   const r = D / 2,
@@ -139,7 +153,7 @@ export function model(api: ManifoldToplevel, f: Food, cut?: string): Manifold {
         z = r * (shift + profile * w * (1 + 0.038 * Math.sin(14 * t + a * 3)))
         y = height * ((v + 1) * 0.5 * taper * (1 + 0.035 * Math.cos(16 * t + 4 * a)) - 0.5)
         radius = 0
-      } else if (id === 'winter' || id === 'pumpkin' || id === 'celery') {
+      } else if (id === 'pumpkin' || id === 'celery') {
         const radial = Math.sin(a)
         const depth = id === 'celery' ? 0.25 : 0.6
         radius *= 0.96 + 0.025 * Math.sin(Math.PI * t)
@@ -199,11 +213,6 @@ export function model(api: ManifoldToplevel, f: Food, cut?: string): Manifold {
           radius *= 0.92 + 0.12 * Math.cos(17 * t + 2 * a)
           aspect = 0.76
         }
-      } else if (['pepper', 'bell'].includes(id)) {
-        radius *=
-          (0.85 + 0.13 * Math.cos(4 * a + t * 0.36) + 0.025 * Math.sin(7 * a)) *
-          (0.93 + 0.07 * Math.sin(t * Math.PI)) *
-          (id === 'pepper' ? 1.1 - 0.29 * t : 1)
       } else {
         radius *= 0.96 + 0.017 * Math.cos(6 * a + 2 * t) + 0.015 * Math.sin(21 * t)
         if (id === 'lettuce' || id === 'yam') radius *= 1 - 0.22 * t
@@ -247,14 +256,6 @@ export function model(api: ManifoldToplevel, f: Food, cut?: string): Manifold {
       const a = (j * Math.PI) / 4
       bore(5.3 + 0.55 * Math.cos(a * 3), [0, 17.5 * Math.cos(a), 17.5 * Math.sin(a)])
     }
-  }
-  if (id === 'leek' || id === 'scallion') bore(r * (id === 'leek' ? 0.3 : 0.62), [0, 0, 0])
-  if (id === 'pepper' || id === 'bell') {
-    const inner = food.scale([1.2, 0.79, 0.79])
-    const next = food.subtract(inner)
-    food.delete()
-    inner.delete()
-    food = next
   }
   const original = food.asOriginal()
   food.delete()
@@ -402,12 +403,12 @@ foods.push(
     '青椒',
     'Green pepper',
     fruit,
-    99,
-    59,
-    '42813b',
+    120,
+    78,
+    '438516',
     'bbd978',
-    '椒壁包围空腔，内侧有纵向的白筋。',
-    '洗净去头尾，取出籽和白筋，保留筒状椒壁。',
+    '青椒的蒂部向内凹，籽芯连在蒂下，四瓣椒壁围成空腔。',
+    '取一整个青椒，洗净擦干，椒蒂朝左，找平稳的一面侧放。',
     'rings pepper half quarter',
   ),
   item(
@@ -415,12 +416,12 @@ foods.push(
     '彩椒',
     'Bell pepper',
     fruit,
-    85,
-    70,
-    'eb4930',
+    108,
+    86,
+    'ce291c',
     'ff9671',
-    '较厚的分瓣椒壁围成空腔。',
-    '洗净去头尾，去籽和白筋，保留筒状椒壁。',
+    '彩椒肩部宽圆，分瓣椒壁包住中空的果腔，籽集中在蒂下。',
+    '取一整个彩椒，洗净擦干，椒蒂朝左，找平稳的一面侧放。',
     'rings pepper half quarter',
   ),
   item(
@@ -467,12 +468,12 @@ foods.push(
     '大葱',
     'Chinese leek',
     spice,
-    138,
+    210,
     24,
     'd6e4b1',
     'f4f2d6',
-    '葱白层叠，中部有管腔。',
-    '去根剥掉老叶，洗净葱白。',
+    '较长的葱白由多层叶鞘包裹，葱绿分叉，内部中空。',
+    '剥去老叶，冲净叶鞘间的泥沙。取一棵较短的大葱，根须朝左。',
     'biasChunk chunk bias rings scallion',
   ),
   item(
@@ -480,12 +481,12 @@ foods.push(
     '小葱',
     'Scallion',
     spice,
-    96,
-    10,
+    204,
+    14,
     '5f9a39',
     'd6e49e',
-    '葱叶是细长的空心管。',
-    '去根洗净，取葱绿一段。',
+    '葱白略鼓、层层包裹，往上渐绿，分出细长的空心葱叶。',
+    '取一整株小葱，去老叶，洗净沥干。根须朝左，葱叶向右理顺。',
     'scallion chunk biasChunk',
   ),
   item(
@@ -548,12 +549,12 @@ foods.push(
     '冬瓜',
     'Winter melon',
     fruit,
-    102,
-    61,
-    'e0f2ce',
-    'f1fae5',
-    '去皮去瓤后留下弯曲的厚实瓜肉。',
-    '先分成可放稳的小块，削去厚皮，挖净瓜瓤。',
+    156,
+    156,
+    '427036',
+    'f0f5da',
+    '冬瓜横切厚片的中央是籽瓤，向外依次是白色瓜肉和绿色硬皮。',
+    '取一整片厚约 28 mm 的冬瓜，洗净，切面朝下放稳。先分瓣，每次处理一瓣。',
     'chunk thin dice',
   ),
   item(

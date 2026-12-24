@@ -35,13 +35,64 @@ for (const food of foods)
         if (i === steps.length - 1) assert.equal(frame.arrange, 1)
         else assert.equal(frame.stroke.label, steps[i].title)
       }
-      if (cut === 'pepper') {
-        assert.ok(pieces[0].box.max[1] - pieces[0].box.min[1] < 11)
-        assert.ok(strokes.every((s) => s.angle === 0 && s.pitch === 5))
+      if (food.id === 'pepper' || food.id === 'bell') {
+        // A sealed cavity is a second, inward-facing surface. No open ends at the start.
+        assert.equal(pieces[0].genus, -1)
+        assert.equal(pieces[0].box.min[0], -food.length / 2)
+        assert.equal(pieces[0].box.max[0], food.length / 2)
+        if (cut === 'rings' || cut === 'pepper') {
+          const [cap, base] = strokes
+          assert.equal(cap.angle, 90)
+          assert.ok(cap.at < 0 && base.at > 0)
+          assert.equal(base.angle, 90)
+          assert.ok(cap.looseCore && waste.includes(cap.looseCore))
+          const core = pieces[cap.looseCore]
+          assert.ok(core.box.max[0] < 0 && core.box.min[0] === cap.at)
+          const wall = pieces[base.before[0]]
+          assert.ok(
+            Math.abs((core.volume + wall.volume) / pieces[cap.parents[0][1]].volume - 1) < 1e-6,
+          )
+          assert.equal(pieces[base.minus[0]].genus, 1)
+          if (cut === 'rings') {
+            assert.ok(strokes.slice(2).every((s) => s.angle === 90 && s.pitch === 6))
+            for (const id of results) assert.equal(pieces[id].genus, 1)
+          } else {
+            assert.deepEqual(
+              strokes.slice(2, 4).map((s) => s.roll),
+              [45, 135],
+            )
+            assert.ok(strokes.slice(4).every((s) => s.angle === 0 && s.pitch === 5))
+            assert.ok(results.every((id) => pieces[id].box.max[1] < 0))
+          }
+        } else assert.equal(results.length, cut === 'half' ? 2 : 4)
       }
-      if (['pepper', 'bell'].includes(food.id) && cut === 'rings') {
-        assert.equal(pieces[0].genus, 1)
-        for (const id of results) assert.equal(pieces[id].genus, 1)
+      if (food.id === 'winter') {
+        assert.deepEqual(pieces[0].box, { min: [-78, -14, -78], max: [78, 14, 78] })
+        assert.equal(waste.length, 6)
+        assert.deepEqual(
+          strokes.slice(0, 6).map((s) => s.angle),
+          [45, 135, 90, 60, 90, 120],
+        )
+        for (const id of results) {
+          const vs = pieces[id].vertices
+          for (let k = 0; k < vs.length; k += 3) {
+            const r = Math.hypot(vs[k], vs[k + 2])
+            assert.ok(r >= 26.999 && r < 73)
+          }
+        }
+        if (cut === 'thin')
+          assert.ok(
+            results.every(
+              (id) => Math.abs(pieces[id].box.max[0] - pieces[id].box.min[0] - 3) < 0.001,
+            ),
+          )
+      }
+      if (food.id === 'leek' || food.id === 'scallion') {
+        assert.equal(strokes[0].at, -food.length / 2 + 18)
+        assert.equal(waste.length, 1)
+        assert.ok(pieces[0].box.max[2] - pieces[0].box.min[2] > 3 * food.diameter)
+        if (cut === 'scallion')
+          assert.ok(strokes.slice(1).every((s) => s.pitch === 3 && s.angle === 90))
       }
       assert.ok(strokes.length > 0)
       assert.equal(pieces[0].skinEnd - pieces[0].skinStart, pieces[0].indices.length)

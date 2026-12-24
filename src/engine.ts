@@ -32,6 +32,7 @@ export type Stroke = Action & {
   end: number
   parents: [number, number, number][]
   releasedRow?: { row: number; parts: number[] }
+  looseCore?: number
 }
 export type Lesson = {
   pieces: Piece[]
@@ -64,7 +65,7 @@ export function buildLesson(
     waste: number[] = [],
     done: number[] = []
   const solids = new Map<number, Manifold>()
-  const source = model(api, f, manual ? undefined : cut),
+  const source = model(api, f),
     skin = source.originalID()
   function register(s: Manifold) {
     const data = s.getMesh(),
@@ -316,14 +317,143 @@ export function buildLesson(
             )
         }
       }
-    } else if (cut === 'pepper') {
-      series(
-        R * 0.78,
-        5,
+    } else if (f.id === 'scallion' || f.id === 'leek') {
+      const root = -L + 18
+      cross(root, 90, '切去根须', '贴近根盘切去根须，尽量保留白色叶鞘。', 'plus')
+      const angle = cut === 'biasChunk' || cut === 'bias' ? 52 : 90
+      const step =
+        cut === 'scallion' ? 3 : cut === 'rings' || cut === 'bias' ? 6 : cut === 'chunk' ? 32 : 26
+      const branch = f.id === 'leek' ? 24 : -36
+      for (let at = L - step; at > root + (angle === 90 ? 1 : R); at -= step) {
+        const leafy = at > branch
+        const title = angle === 52 ? '斜切' : cut === 'scallion' ? '细切' : '横切'
+        cross(
+          at,
+          angle,
+          title + (leafy ? '葱绿' : '葱白'),
+          leafy
+            ? '理顺分叉的葱叶，轻扶后切，不要压扁叶管。一刀可能切出几段葱叶。'
+            : '葱白较实，继续保持间距。按需将葱白和葱绿分开放。',
+          'both',
+          step,
+        )
+      }
+    } else if (f.id === 'winter') {
+      cross(0, 45, '瓜片对半分', '让厚片平贴砧板，经过中心对半切，留一半另切。', 'plus')
+      cross(
         0,
-        '展开椒壁纵切',
-        '取一片去筋的椒壁放平，沿长边等距切丝。边缘较窄，最后一条保留自然形状。',
+        135,
+        '再分成扇形瓣',
+        '沿垂直于上次的方向切过中心，取一瓣示范，其余同法处理。',
+        'plus',
       )
+      cross(27, 90, '切去籽瓤', '在白色瓜肉与松软籽瓤交界处下刀，移开带籽的尖角。', 'plus')
+      for (const angle of [60, 90, 120]) {
+        cross(
+          69 / Math.sin(angle * deg),
+          angle,
+          '沿弧面分次去皮',
+          '保持切面贴板，分几次沿外缘竖直下刀，去掉深绿色硬皮。',
+          'minus',
+        )
+      }
+      if (cut === 'thin') {
+        for (let x = 66; x > 27; x -= 3)
+          cross(x, 90, '平行切薄片', '从外缘往里平行切片，保持约 3 mm 片厚。', 'both', 3)
+      } else if (cut === 'dice') {
+        along(0, 90, '厚片分层', '将去皮去瓤的瓜瓣放稳，沿厚度中线分两层。')
+        for (let at = 45; at >= -39; at -= 14)
+          along(at, 0, '平放切条', '把两层分别放平，按 14 mm 间距切条。', 'both', 14)
+        for (const x of [55, 41])
+          cross(x, 90, '转向切丁', '把瓜条排齐，垂直长边切丁。边缘保留斜面。', 'both', 14)
+      } else {
+        for (const z of [16, -16])
+          along(
+            z,
+            0,
+            '等距切段',
+            '瓜瓣平放，沿宽度分段。两侧保留弧边，中央一段宽约 32 mm。',
+            'both',
+            32,
+          )
+      }
+    } else if (f.id === 'pepper' || f.id === 'bell') {
+      if (cut === 'half' || cut === 'quarter') {
+        along(
+          0,
+          0,
+          '整椒纵剖',
+          '从果底沿长轴向蒂端纵剖，观察空腔、白筋和籽芯。切开后再摘去蒂和籽芯。',
+        )
+        if (cut === 'quarter')
+          along(
+            0,
+            90,
+            '分别纵分',
+            '两半分别放平，再沿长轴纵分。保留白芯的位置方便观察，食用前去掉。',
+          )
+      } else {
+        const head = f.id === 'pepper' ? -24 : -21
+        const tail = f.id === 'pepper' ? 42 : 39
+        cross(
+          head,
+          90,
+          '切下蒂端，取出籽芯',
+          '在椒肩下方横切。放下刀，从开口取出松开的籽芯，清理残籽和突出的白筋。',
+          'plus',
+        )
+        // The first plane detaches the placenta. Retain both exact components.
+        const stock = solids.get(active[0])!
+        const parts = stock.decompose().sort((a, b) => b.volume() - a.volume())
+        if (parts.length !== 2) throw Error('Expected a pepper wall and a loose core')
+        const wall = register(parts[0]),
+          core = register(parts[1])
+        stock.delete()
+        solids.delete(active[0])
+        active = [wall]
+        const stem = strokes[0]
+        stem.plus = [wall, core]
+        stem.looseCore = core
+        stem.removed.push(core)
+        waste.push(core)
+        time += 1.35
+        stem.end = time
+        cross(
+          tail,
+          90,
+          '切下底端',
+          '横切去掉凹凸的底端，保留中空椒筒。两端可用的椒肉另留。',
+          'minus',
+        )
+        if (cut === 'rings') {
+          for (let at = tail - 6; at > head; at -= 6)
+            cross(at, 90, '横切成圈', '椒筒横放，轻扶外壁，垂直长轴每隔 6 mm 切一圈。', 'both', 6)
+        } else {
+          along(
+            0,
+            45,
+            '沿凹槽纵剖',
+            '找到相对的两道凹槽，沿长轴剖成两半。留一半示范，其余另切。',
+            'minus',
+          )
+          along(
+            0,
+            135,
+            '分出一瓣椒壁',
+            '把半筒切面贴板，顺另一道凹槽纵切。取一瓣，外皮朝下放稳。',
+            'minus',
+          )
+          for (let at = 20; at >= -20; at -= 5)
+            along(
+              at,
+              0,
+              '外皮朝下纵切丝',
+              '沿长边每隔 5 mm 切丝。弧面两侧会留下较窄的条。其余各瓣同法处理。',
+              'both',
+              5,
+            )
+        }
+      }
     } else if (cut === 'kingPlank') {
       along(18, 0, '切下外侧一片', '沿菌柄从根端到盖端对刀。观察弧形外片的厚薄。', 'both', 6)
       for (let at = 12; at >= -18; at -= 6)

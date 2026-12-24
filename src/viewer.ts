@@ -319,17 +319,20 @@ export function createViewer(container: HTMLElement) {
     const angle = (intro ? 45 : (s?.angle ?? 90)) * deg
     const at = intro ? f.length * 0.32 : (s?.at ?? 0)
     const thin = ['napa', 'bok', 'spinach', 'napaHalf'].includes(f.id)
-    const height = f.meat
-      ? f.meat.thickness + 25
-      : thin
-        ? pieces[0].box.max[1] - pieces[0].box.min[1] + 30
-        : f.diameter + 14
+    const winter = f.id === 'winter'
+    const height = winter
+      ? Math.max(62, Math.abs(Math.sin(rr)) * f.diameter + 38)
+      : f.meat
+        ? f.meat.thickness + 25
+        : thin
+          ? pieces[0].box.max[1] - pieces[0].box.min[1] + 30
+          : f.diameter + 14
     const root = s?.rootStop ?? 0
     const point = new V(angle === 0 ? root / 2 : at, 0, angle === 0 ? at : 0)
     guidance.position.copy(point)
     guidance.rotation.y = -angle
     plane.visible = border.visible = g.切割面 && !split && (!prior || t >= 0.24)
-    guidance.scale.x = angle === 0 ? Math.max(1, (f.length - root) / 110) : 1
+    guidance.scale.x = winter ? 1.48 : angle === 0 ? Math.max(1, (f.length - root) / 110) : 1
     plane.scale.y = height / 60
     plane.position.y = height / 2
     border.scale.y = height / 60
@@ -358,7 +361,7 @@ export function createViewer(container: HTMLElement) {
       .copy(mid)
       .add(
         new V(Math.cos(tilt), 0, Math.sin(tilt)).multiplyScalar(
-          angle === 0 ? 0 : gaps[i]?.lanes.size ? -6 : -32,
+          angle === 0 || winter ? 0 : gaps[i]?.lanes.size ? -6 : -32,
         ),
       )
     blade.position.y = height * (1 - state.down) + (s?.clearance ?? 0) * state.down + 0.05
@@ -405,7 +408,7 @@ export function createViewer(container: HTMLElement) {
         crown.rotation.x = r
       }
     }
-    let width = 459 + Math.max(0, f.diameter - 50) * 1.4
+    let width = winter ? 478 : 459 + Math.max(0, f.diameter - 50) * 1.4
     const boardDepth = pack.depth + (compare ? f.diameter + 16 : 0)
     const ease = compare ? 1 : finish && !preview ? arrange : 0
     wood.scale.x = 1 + Math.max(0, (pack.width + 24) / 340 - 1) * ease
@@ -475,7 +478,9 @@ export function createViewer(container: HTMLElement) {
           pos.x += Math.sin(prior.angle * deg) * residual
           pos.z += (prior.angle === 0 ? 1 : -Math.cos(prior.angle * deg)) * residual
         }
-        if (saved || released) {
+        if (s.looseCore === id) {
+          pos.x = -42 * smooth((t - 0.78) / 0.22)
+        } else if (saved || released) {
           const dest = pack.saved.get(id) ?? new V(0, floor, -73)
           const q = saved ? 1 : portion
           pos.lerp(dest, q)
@@ -483,7 +488,9 @@ export function createViewer(container: HTMLElement) {
           if (r > Math.PI) r -= Math.PI * 2
           r *= 1 - q
         } else if (removed) {
-          pos.x += (positive ? 1 : -1) * 54 * portion
+          const distance = (positive ? 1 : -1) * (s.looseCore ? 80 : 54) * portion
+          pos.x += Math.sin(angle) * distance
+          pos.z += (angle === 0 ? 1 : -Math.cos(angle)) * distance
         }
         if (full && !removed) {
           pos.lerp(pack.positions.get(id)!, full)
