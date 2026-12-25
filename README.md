@@ -2,6 +2,8 @@
 
 一个免费开源的中文三维交互式刀工学习与自由试切工具。选择常见食材、起始形态与刀法，即可在浏览器中逐刀播放、360° 自由旋转、切换机位、单块翻转观察底面，并在「自由实验」中自行调整角度实时试切。
 
+👉 **[立即在线体验 Cutlab](https://nesc10.github.io/cutlab/)**（或直接打开指定课例：[牛外脊 · 逆纹切片](https://nesc10.github.io/cutlab/?food=beef&cut=meatSlice) / [青椒 · 纵切椒丝](https://nesc10.github.io/cutlab/?food=pepper&cut=pepper) / [自由实验](https://nesc10.github.io/cutlab/?food=carrot&lab=1)）
+
 > **39 种常见食材** · **70 种起始形态** · **39 种刀法** · **271 节三维分步演示** · **纯前端静态运行（零后端 / 零登录 / 无外部贴图或 Blender 依赖）**
 
 ![Cutlab 刀工课堂桌面端界面](docs/classroom.webp)
