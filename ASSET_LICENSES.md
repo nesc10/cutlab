@@ -1,6 +1,6 @@
 # Assets and licenses
 
-Cutlab's source code, procedural geometry, shaders, textures, brand mark and generated web assets are licensed under the [MIT License](LICENSE).
+Cutlab's source code, procedural geometry, shaders, textures, brand mark and generated web assets are licensed under the [GNU Affero General Public License v3.0 (AGPL-3.0)](LICENSE).
 
 All food solids, cut surfaces, board and cleaver geometry, shader code, procedural textures and the brand mark are authored here. The catalog thumbnails in public/produce are rendered locally from those same solids by tests/thumbnail.html. No external models, fonts, recordings, photographs, illustrations, stock textures or music ship in the web client. Browser evidence and the silent MP4 depict this app.
 

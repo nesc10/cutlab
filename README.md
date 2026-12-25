@@ -93,6 +93,6 @@ Cutlab is an open-source, Chinese-language interactive 3D knife-skills classroom
 
 ## 开源许可
 
-- Cutlab 源代码、程序化三维模型、着色器、界面与静态构建产物采用 [MIT License](LICENSE) 开源。
+- Cutlab 源代码、程序化三维模型、着色器、界面与静态构建产物采用 [GNU AGPL-3.0](LICENSE) 开源协议（若基于本项目修改并对外提供网络服务、网页部署或小程序等，须同样以 AGPL-3.0 开源对应完整源代码）。
 - 第三方运行时依赖许可清单见 [ASSET_LICENSES.md](ASSET_LICENSES.md) 与 [public/THIRD_PARTY_LICENSES.txt](public/THIRD_PARTY_LICENSES.txt)。
 - `reference/` 目录中的 38 张蔬菜实拍参考图仅用于开发对照、不进入网站构建产物，各自保留原 Wikimedia Commons 署名与许可协议，详见 [reference/README.md](reference/README.md)。
