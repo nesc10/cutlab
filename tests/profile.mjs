@@ -1,58 +1,78 @@
-import Module from 'manifold-3d'
-import { brotliCompressSync, constants } from 'node:zlib'
-import { buildLesson } from '../src/engine.ts'
-import { foods } from '../src/produce.ts'
-const api = await Module()
-api.setup()
-const size = (chunks) =>
-  brotliCompressSync(Buffer.concat(chunks), {
-    params: { [constants.BROTLI_PARAM_QUALITY]: 5 },
-  }).length
-const json = (data) => Buffer.from(JSON.stringify(data))
-const cases = [
-  ['carrot', 'roll'],
-  ['potato', 'dice'],
-  ['lotus', 'round'],
-  ['lotus', 'dice'],
-]
-for (const [item, cut] of cases) {
-  const f = foods.find((food) => food.id === item)
-  const start = performance.now()
-  const { pieces, ...data } = buildLesson(api, f, cut)
-  const ms = Math.round(performance.now() - start)
-  const raw = [json(data)],
-    compact = [json(data)]
-  const ids = new Map(),
-    table = []
-  for (const { vertices, indices, ...meta } of pieces) {
-    const header = json({ ...meta, v: vertices.length, i: indices.length })
-    raw.push(header, Buffer.from(vertices.buffer), Buffer.from(indices.buffer))
-    const remap = []
-    for (let j = 0; j < vertices.length; j += 3) {
-      const v = vertices.subarray(j, j + 3)
-      const key = Buffer.from(v.buffer, v.byteOffset, 12).toString('hex')
-      if (!ids.has(key)) {
-        ids.set(key, ids.size)
-        table.push(...v)
+// Measure the built mini program in the browser host. These are not phone measurements.
+import assert from 'node:assert/strict'
+
+export async function profile(page, address) {
+  await page.addInitScript(() => {
+    window.draws = 0
+    const gl = WebGL2RenderingContext.prototype
+    for (const name of [
+      'drawArrays',
+      'drawElements',
+      'drawElementsInstanced',
+      'drawArraysInstanced',
+    ]) {
+      const original = gl[name]
+      gl[name] = function (...args) {
+        window.draws++
+        return original.apply(this, args)
       }
-      remap.push(ids.get(key))
     }
-    if (ids.size > 65535) throw Error('Index range exceeded')
-    compact.push(
-      header,
-      Buffer.from(new Uint16Array(remap).buffer),
-      Buffer.from(new Uint16Array(indices).buffer),
-    )
-  }
-  compact.push(Buffer.from(new Float32Array(table).buffer))
-  console.log({
-    item,
-    cut,
-    ms,
-    meshes: pieces.length,
-    raw: Buffer.concat(raw).length,
-    br: size(raw),
-    deduplicated: Buffer.concat(compact).length,
-    deduplicatedBr: size(compact),
   })
+  for (const scenario of ['opening', 'lotus-dice', 'continuous']) {
+    const query = scenario === 'opening' ? '' : '?food=lotus&cut=dice'
+    await page.goto(address + query)
+    await page.waitForFunction(
+      () => document.querySelector('.step.now') && !document.querySelector('.loading'),
+    )
+    const ready = Math.round(await page.evaluate(() => performance.now()))
+    const range = page.locator('.track .range input')
+    if (query) {
+      // At 0.25x the 1.35 s arrangement supplies over five seconds of uninterrupted motion.
+      const continuous = scenario === 'continuous'
+      if (continuous) await page.locator('.speed .h5-select').evaluate((e) => e.choose(0))
+      await range.evaluate(
+        (input, offset) => {
+          input.value = Number(input.max) - offset
+          input.dispatchEvent(new Event('input', { bubbles: true }))
+        },
+        continuous ? 2 : 4.5,
+      )
+      await page.waitForTimeout(200)
+    }
+    const metrics = await page.evaluate(async () => {
+      const frame = () => new Promise(requestAnimationFrame)
+      const play = document.querySelectorAll('.transport .h5-button')[2]
+      const times = []
+      let peak = 0,
+        drawn = 0
+      play.click()
+      await frame()
+      const start = await frame()
+      let last = start,
+        calls = window.draws
+      const updates = stats.updates,
+        frames = stats.frames
+      while (last - start < 4000) {
+        const now = await frame()
+        times.push(now - last)
+        if (window.draws > calls) drawn++
+        peak = Math.max(peak, window.draws - calls)
+        calls = window.draws
+        last = now
+      }
+      play.click()
+      times.sort((a, b) => a - b)
+      return {
+        drawnHz: +((drawn * 1000) / (last - start)).toFixed(1),
+        canvasHz: +(((stats.frames - frames) * 1000) / (last - start)).toFixed(1),
+        rafHz: +((times.length * 1000) / (last - start)).toFixed(1),
+        p95ms: +times[Math.floor(times.length * 0.95)].toFixed(1),
+        peakDraws: peak,
+        updates: stats.updates - updates,
+      }
+    })
+    assert.ok(metrics.canvasHz > 0 && metrics.peakDraws > 0 && Number(await range.inputValue()) > 0)
+    assert.ok(metrics.peakDraws < 100, 'keep the draw count independent of the number of pieces')
+    console.log(scenario, { ready, ...metrics })
+  }
 }

@@ -3,8 +3,9 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { deg, type Food } from './produce.ts'
 import type { Lesson, Piece } from './engine.ts'
 import { sample, smooth, separations } from './timeline.ts'
+import { pieceBatch } from './pieceBatch.ts'
 import { createSurface } from './surface.ts'
-import { add, board, cleaver, foodMaterial, geometry, softShadow, stalk } from './objects.ts'
+import { add, board, cleaver, foodMaterial, softShadow, stalk } from './objects.ts'
 
 import { cameras, type CameraName, type Guides, type Inspect } from './settings.ts'
 import type { Manual, Stroke } from './engine.ts'
@@ -13,6 +14,7 @@ function dispose(root: T.Object3D) {
   const mats = new Set<T.Material>()
   root.traverse((o) => {
     if (o instanceof T.Mesh || o instanceof T.Line || o instanceof T.LineSegments) {
+      if (o instanceof T.InstancedMesh) o.dispose()
       o.geometry.dispose()
       for (const m of [o.material].flat()) mats.add(m)
     }
@@ -116,6 +118,8 @@ export async function createViewer(container: HTMLElement) {
   const { renderer, small } = surface
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = T.PCFShadowMap
+  // A camera change does not move the light or the objects casting shadows.
+  renderer.shadowMap.autoUpdate = false
   const scene = new T.Scene(),
     camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 3500)
   const controls = new OrbitControls(camera, surface.pointer)
@@ -127,7 +131,7 @@ export async function createViewer(container: HTMLElement) {
   const sun = new T.DirectionalLight(0xfff8ea, 2.05)
   sun.position.set(-160, 440, 120)
   sun.castShadow = true
-  sun.shadow.mapSize.setScalar(small ? 768 : 1024)
+  sun.shadow.mapSize.setScalar(small ? 512 : 1024)
   Object.assign(sun.shadow.camera, {
     left: -245,
     right: 245,
@@ -189,8 +193,10 @@ export async function createViewer(container: HTMLElement) {
   let lesson: Lesson,
     f: Food,
     pack: ReturnType<typeof layout>,
-    meshes: T.Mesh[] = [],
-    shadows: T.Mesh[] = [],
+    mesh: T.Mesh,
+    shadows: T.InstancedMesh<T.PlaneGeometry, T.MeshBasicMaterial>,
+    batch: ReturnType<typeof pieceBatch> | undefined,
+    visible: number[] = [],
     crown: T.Group
   let mode: Inspect = 'live',
     frameWidth = 428,
@@ -218,31 +224,50 @@ export async function createViewer(container: HTMLElement) {
     label.style.left = (p.x + 1) * 50 + '%'
     label.style.top = (1 - p.y) * 50 + '%'
   }
-  function resize() {
-    const { w, h, ratio } = surface.size()
+  let size = surface.size()
+  let playing = false,
+    movingRatio = 1.35,
+    frames = 0,
+    late = 0
+  function project() {
+    const { w, h } = size
     if (!w || !h) return
-    renderer.setPixelRatio(Math.min(ratio, small ? 1.6 : 2))
-    renderer.setSize(w, h)
     const unit = Math.max(frameWidth / w, (frameWidth * 0.793) / h)
     camera.left = (-w * unit) / 2
     camera.right = -camera.left
     camera.top = (h * unit) / 2
     camera.bottom = -camera.top
     camera.updateProjectionMatrix()
-    render()
   }
-  surface.onResize(resize)
-  function view(name: CameraName = '等轴视角') {
+  function resize() {
+    size = surface.size()
+    const { w, h, ratio } = size
+    if (!w || !h) return
+    const scale = Math.min(ratio, small && playing ? movingRatio : 2)
+    if (
+      renderer.domElement.width !== Math.floor(w * scale) ||
+      renderer.domElement.height !== Math.floor(h * scale)
+    ) {
+      renderer.setDrawingBufferSize(w, h, scale)
+      renderer.domElement.style.width = w + 'px'
+      renderer.domElement.style.height = h + 'px'
+    }
+    project()
+  }
+  surface.onResize(() => {
+    resize()
+    if (lesson) render()
+  })
+  function resetCamera(name: CameraName) {
     chosen = name
     controls.target.copy(mode === 'single' ? new V(0, 0, 0) : center)
     camera.position.fromArray(cameras[name]).normalize().multiplyScalar(900).add(controls.target)
     camera.zoom = 1
     camera.updateProjectionMatrix()
+    controls.removeEventListener('change', render)
     controls.update()
-    render()
+    controls.addEventListener('change', render)
   }
-  controls.addEventListener('change', render)
-  view()
   resize()
   function load(l: Lesson, item: Food) {
     dispose(food)
@@ -253,34 +278,45 @@ export async function createViewer(container: HTMLElement) {
     pack = layout(l)
     skin = foodMaterial(f, true)
     flesh = foodMaterial(f, false)
-    const shadowMat = softShadow()
-    const ground = new T.PlaneGeometry()
-    meshes = []
-    shadows = []
-    function ensure(id: number) {
-      if (!meshes[id]) {
-        const mesh = add(food, geometry(l.pieces[id]), [skin, flesh])
-        mesh.visible = false
-        meshes[id] = mesh
-        const shadow = add(food, ground, shadowMat)
-        shadow.receiveShadow = shadow.castShadow = shadow.visible = false
-        shadow.rotation.x = -Math.PI / 2
-        shadows[id] = shadow
-      }
-    }
-    ensure(0)
+    mesh = add(food, new T.BufferGeometry(), [skin, flesh])
+    shadows = new T.InstancedMesh(new T.PlaneGeometry(), softShadow(), l.pieces.length)
+    shadows.count = 0
+    // The shared buffers move in world space. Their initial bounding spheres would be stale.
+    mesh.frustumCulled = shadows.frustumCulled = false
+    food.add(shadows)
+    batch = undefined
     crown = stalk(f.length)
     food.add(crown)
-    ensurePiece = ensure
     mode = 'live'
-    view(chosen)
+    resetCamera(chosen)
+    lastFrame = undefined
   }
-  let ensurePiece: (id: number) => void
+  const shadow = new T.Object3D()
+  shadow.rotation.x = -Math.PI / 2
+  let lastFrame: { key: number | string; g: Guides; index: number; preview?: Manual } | undefined
   function draw(time: number, g: Guides, inspect: Inspect, index: number, preview?: Manual) {
     if (!lesson) return
     const { pieces, results, strokes } = lesson
     const state = sample(lesson, time)
     let { stroke: s, prior, t, roll, split, spread, finish, arrange, i } = state
+    // There is no motion between alignment and contact, after separation, or once arranged.
+    // Keep the timeline running through these holds without resubmitting an identical scene.
+    let key: number | string = time
+    if (finish && arrange === 1 && !preview) key = lesson.duration
+    else if (s && !finish) {
+      if (t >= 0.25 && t < 0.36) key = i + (t < 0.34 ? 'aligned' : 'ready')
+      else if (t >= 0.76 && !s.saved.length && !s.removed.length && !s.looseCore)
+        key = i + 'separated'
+    }
+    if (
+      lastFrame?.key === key &&
+      lastFrame.g === g &&
+      mode === inspect &&
+      lastFrame.index === index &&
+      lastFrame.preview === preview
+    )
+      return
+    lastFrame = { key, g, index, preview }
     if (preview && inspect === 'live' && time === lesson.duration) {
       prior = s
       roll += preview.turn
@@ -312,8 +348,7 @@ export async function createViewer(container: HTMLElement) {
         : 1
     const ready = !!s && !finish && entry > 0
     const rr = roll * deg
-    for (const o of meshes) if (o) o.visible = false
-    for (const o of shadows) if (o) o.visible = false
+
     wood.visible = !single
     crown.visible = false
     controls.maxPolarAngle = single ? Math.PI : Math.PI * 0.497
@@ -395,18 +430,13 @@ export async function createViewer(container: HTMLElement) {
     skin.emissive.setHex(g.当前操作 && display && !finish ? 0x341900 : 0)
     flesh.emissive.setHex(g.切面高亮 ? 0x633719 : 0)
     const opacity = display && !finish ? Math.max(0.09, 1 / Math.sqrt(s?.before.length || 1)) : 1
+    const ids: number[] = [],
+      angles: number[] = [],
+      positions: T.Vector3[] = []
     function place(id: number, r: number, pos: T.Vector3) {
-      ensurePiece(id)
-      const mesh = meshes[id],
-        shadow = shadows[id]
-      mesh.visible = true
-      mesh.rotation.x = r
-      mesh.position.copy(pos)
-      const b = bounds(pieces[id], r)
-      ;(shadow.material as T.MeshBasicMaterial).opacity = opacity
-      shadow.visible = !single
-      shadow.scale.set(b.w * 1.4, b.d * 1.58, 1)
-      shadow.position.set(pos.x + b.x, 0.16, pos.z + b.z)
+      ids.push(id)
+      angles.push(r)
+      positions.push(pos)
       if (
         f.id === 'carrot' &&
         pieces[id].box.min[0] <= -f.length / 2 + 0.001 &&
@@ -453,15 +483,17 @@ export async function createViewer(container: HTMLElement) {
       const full = finish ? arrange : 0
       const past = strokes.slice(0, i).flatMap((k) => k.saved)
       const active = split ? [...s.plus, ...s.minus] : s.before
-      const floor = Math.max(...active.map((id) => bounds(pieces[id], rr).floor))
-      const all = [...past, ...active]
+      let floor = -Infinity
+      for (const id of active) floor = Math.max(floor, bounds(pieces[id], rr).floor)
+      const all = past.length ? [...past, ...active] : active
       const portion = smooth((t - 0.73) / 0.27)
-      for (const id of all) {
-        const piece = pieces[id],
-          positive = s.plus.includes(id)
-        const saved = past.includes(id),
+      for (let j = 0; j < all.length; j++) {
+        const id = all[j],
+          piece = pieces[id]
+        const saved = j < past.length,
           released = split && s.saved.includes(id)
         const removed = split && s.removed.includes(id)
+        const positive = (removed || released) && s.plus.includes(id)
         if (removed && (s.clearance || s.rootStop || portion === 1)) continue
         if (
           !removed &&
@@ -519,6 +551,27 @@ export async function createViewer(container: HTMLElement) {
       }
       width += Math.max(0, pack.width - 370) * full
     }
+    if (!batch || ids.length !== visible.length || ids.some((id, slot) => id !== visible[slot])) {
+      visible = ids
+      batch = pieceBatch(ids.map((id) => pieces[id]))
+      mesh.geometry.dispose()
+      mesh.geometry = batch.geometry
+    }
+    mesh.visible = ids.length > 0
+    shadows.count = ids.length
+    shadows.visible = !single && mesh.visible
+    shadows.material.opacity = opacity
+    for (let slot = 0; slot < ids.length; slot++) {
+      const pos = positions[slot],
+        r = angles[slot]
+      if (!batch.place(slot, r, pos)) continue
+      const b = bounds(pieces[ids[slot]], r)
+      shadow.scale.set(b.w * 1.4, b.d * 1.58, 1)
+      shadow.position.set(pos.x + b.x, 0.16, pos.z + b.z)
+      shadow.updateMatrix()
+      shadows.setMatrixAt(slot, shadow.matrix)
+      shadows.instanceMatrix.needsUpdate = true
+    }
     if (!single)
       width = Math.max(width, 342 * wood.scale.x + 112 * wood.scale.z, 310 * wood.scale.z)
     const follow = g.自动跟随 && ready && display
@@ -529,14 +582,38 @@ export async function createViewer(container: HTMLElement) {
       following = follow
       if (follow) width = 338
     }
-    if (change) view(chosen)
+    if (change) resetCamera(chosen)
     if (frameWidth !== width) {
       frameWidth = width
-      resize()
-    } else render()
+      project()
+    }
+    renderer.shadowMap.needsUpdate = true
+    render()
   }
   return {
-    view,
+    view(name: CameraName = '等轴视角') {
+      resetCamera(name)
+      render()
+    },
+    checkSize: surface.checkSize,
+    setPlaying(next: boolean) {
+      if (!small || next === playing) return
+      playing = next
+      frames = late = 0
+      resize()
+      lastFrame = undefined
+    },
+    frameTime(ms: number) {
+      if (!small || movingRatio === 1) return
+      if (ms > 22) late++
+      if (++frames < 45) return
+      if (late >= 6) {
+        movingRatio = Math.max(1, movingRatio - 0.2)
+        resize()
+        lastFrame = undefined
+      }
+      frames = late = 0
+    },
     load,
     draw,
     zoom(factor: number) {

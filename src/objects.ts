@@ -2,7 +2,6 @@ import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { paint } from './surface.ts'
 import type { Food } from './produce.ts'
-import type { Piece } from './engine.ts'
 
 export function add(
   parent: T.Object3D,
@@ -31,7 +30,6 @@ function texture(
   )
   map.name = name
   map.colorSpace = T.SRGBColorSpace
-  map.anisotropy = 8
   return map
 }
 export function softShadow() {
@@ -293,10 +291,10 @@ export function foodMaterial(f: Food, skin: boolean) {
   mat.customProgramCacheKey = () => f.id + skin
   mat.onBeforeCompile = (shader) => {
     shader.vertexShader =
-      'varying vec3 vLocal;\n' +
+      'attribute vec3 stock;\nvarying vec3 vLocal;\n' +
       shader.vertexShader.replace(
         '#include <begin_vertex>',
-        '#include <begin_vertex>\nvLocal=position;',
+        '#include <begin_vertex>\nvLocal=stock;',
       )
     const id = f.halfOf ?? f.section?.base ?? f.id
     const inner =
@@ -481,16 +479,4 @@ export function foodMaterial(f: Food, skin: boolean) {
       )
   }
   return mat
-}
-export function geometry(p: Piece) {
-  const geo = new T.BufferGeometry()
-  geo.setAttribute('position', new T.BufferAttribute(p.vertices, 3))
-  const { skinStart: a, skinEnd: b, indices } = p
-  geo.setIndex(new T.BufferAttribute(indices.slice(a, b), 1))
-  geo.computeVertexNormals()
-  geo.setIndex(new T.BufferAttribute(indices, 1))
-  if (a) geo.addGroup(0, a, 1)
-  if (b > a) geo.addGroup(a, b - a, 0)
-  if (b < indices.length) geo.addGroup(b, indices.length - b, 1)
-  return geo
 }

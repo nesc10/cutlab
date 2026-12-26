@@ -57,7 +57,7 @@ const browser = await playwright[engine].launch({
 const dir = 'evidence/wechat-' + engine
 mkdirSync(dir, { recursive: true })
 let page
-try {
+async function run() {
   const address = 'http://127.0.0.1:' + server.address().port + '/'
   const context = await browser.newContext({
     viewport: { width: 390, height: 844 },
@@ -68,6 +68,12 @@ try {
   const errors = []
   page.on('pageerror', (e) => errors.push(e.stack.slice(0, 600)))
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text().slice(0, 400)))
+  if (process.env.PROFILE) {
+    const { profile } = await import('./profile.mjs')
+    await profile(page, address)
+    assert.deepEqual(errors, [])
+    return
+  }
   await page.goto(address)
   const ready = async () => {
     await page
@@ -106,6 +112,8 @@ try {
   }
   await ready()
   if (shard === 0) {
+    assert.deepEqual(await page.evaluate(() => calls.filter(([type]) => type === 'package')), [])
+    assert.equal(await page.locator('.left .food').count(), 0)
     await page.screenshot({ path: dir + '/home.png' })
     const underline = await page
       .locator('.tabs .active')
@@ -127,6 +135,14 @@ try {
     const progress = page.locator('.track .range input')
     await move.nth(2).click()
     await page.waitForTimeout(900)
+    await page.evaluate(() => window.page.onHide())
+    await page.waitForTimeout(150)
+    const paused = await page.evaluate(() => window.stats.frames)
+    assert.ok(paused > 0, 'playback uses canvas frames')
+    await page.waitForTimeout(300)
+    assert.equal(await page.evaluate(() => window.stats.frames), paused, 'background stops frames')
+    await page.evaluate(() => window.page.onShow())
+    await page.waitForFunction((n) => window.stats.frames > n, paused)
     await move.nth(2).click()
     assert.ok(+(await progress.inputValue()) > 2.8, 'playback advances')
     await page.locator('.speed .h5-select').evaluate((e) => e.choose(4))
@@ -230,7 +246,9 @@ try {
           await until(() => !read('.loading') && read('.step.now'), 'did not load')
         }
         const [ingredient, form] = food.split('·')
-        const entry = all('.left .food').find(
+        read('.mobile-select .h5-button').click()
+        await until(() => read('.drawer .food'), 'library')
+        const entry = all('.drawer .food').find(
           (b) => b.querySelector('.h5-span').firstChild.textContent === ingredient,
         )
         entry.click()
@@ -242,7 +260,7 @@ try {
           await ready()
           await until(() => read('.mobile-select').textContent.includes(food), 'form')
         }
-        read('.cut-section .link').click()
+        all('.mobile-select .h5-button')[1].click()
         await until(() => read('.h5-dialog .chips'), 'picker')
         const start = performance.now()
         all('.h5-dialog .chips .h5-button')
@@ -269,6 +287,9 @@ try {
     ...slowest,
     await page.evaluate(() => window.stats),
   )
+}
+try {
+  await run()
 } catch (e) {
   await page?.screenshot({ path: dir + '/failure-' + shard + '.png' }).catch(() => {})
   throw e

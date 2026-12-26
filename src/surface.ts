@@ -12,17 +12,25 @@ export async function createSurface(container: HTMLElement) {
   const canvas = renderer.domElement
   container.append(canvas)
   let observer: ResizeObserver
+  const small = matchMedia('(max-width: 800px)').matches
   return {
     renderer,
     // Receives the pointer events for the camera controls.
     pointer: canvas as HTMLElement,
-    small: matchMedia('(max-width: 800px)').matches,
-    size: () => ({ w: container.clientWidth, h: container.clientHeight, ratio: devicePixelRatio }),
+    small,
+    size: () => ({
+      w: container.clientWidth,
+      h: container.clientHeight,
+      ratio: Math.min(devicePixelRatio, small ? 1.6 : 2),
+    }),
     label(name: string) {
       const span = document.createElement('span')
       span.className = name
       container.append(span)
       return span
+    },
+    checkSize() {
+      // ResizeObserver also covers layout-only changes on the web.
     },
     onResize(resize: () => void) {
       observer = new ResizeObserver(resize)
@@ -45,5 +53,7 @@ export function paint(
   c.width = w
   c.height = h
   draw(c.getContext('2d')!)
-  return new T.CanvasTexture(c) as T.Texture
+  const map = new T.CanvasTexture(c)
+  map.anisotropy = 8
+  return map as T.Texture
 }

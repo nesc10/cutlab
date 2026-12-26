@@ -100,6 +100,8 @@ const wx = {
   canIUse: () => true,
   getSystemInfoSync: () => ({ ...windowInfo(), platform: 'ios', SDKVersion: '3.8.0' }),
   getWindowInfo: windowInfo,
+  onWindowResize: (fn) => window.addEventListener('resize', fn),
+  offWindowResize: (fn) => window.removeEventListener('resize', fn),
   getDeviceInfo: () => ({ platform: 'ios' }),
   getAppBaseInfo: () => ({ SDKVersion: '3.8.0' }),
   getLaunchOptionsSync: () => ({ path: 'pages/index/index', query: {} }),
@@ -162,7 +164,11 @@ function canvasNode(element) {
           throw Error('unexpected canvas type ' + element.dataset.type)
         return canvas.getContext(type, { ...options, preserveDrawingBuffer: true })
       },
-      requestAnimationFrame: (callback) => requestAnimationFrame(callback),
+      requestAnimationFrame: (callback) =>
+        requestAnimationFrame((time) => {
+          stats.frames++
+          callback(time)
+        }),
       cancelAnimationFrame: (id) => cancelAnimationFrame(id),
     })
   return nodes.get(canvas)
@@ -299,7 +305,7 @@ const host = {
     host.options = options
   },
 }
-window.stats = { updates: 0, bytes: 0 }
+window.stats = { updates: 0, bytes: 0, frames: 0 }
 window.start = () => {
   load('app.js')
   host.app.onLaunch?.({ path: 'pages/index/index', query: {} })
