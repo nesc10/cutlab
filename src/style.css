@@ -168,9 +168,6 @@ nav .active:after,
   gap: 7px;
   color: #535e56;
 }
-.top-right > button:first-child {
-  margin-right: 13px;
-}
 .icon {
   width: 38px;
   height: 38px;
@@ -280,7 +277,6 @@ article > header {
 }
 .foods,
 .right-scroll,
-.matches,
 .lab {
   overflow: auto;
   min-height: 0;
@@ -291,8 +287,7 @@ article > header {
   scrollbar-width: none;
   flex: 1;
 }
-.food,
-.matches button {
+.food {
   width: 100%;
   text-align: left;
   justify-content: start;
@@ -307,20 +302,17 @@ article > header {
   margin-bottom: 3px;
 }
 .food img,
-.matches img,
 .mobile-select img {
   width: 46px;
   height: 46px;
   object-fit: contain;
   filter: drop-shadow(0 2px 2px #543c1717);
 }
-.food small,
-.matches small {
+.food small {
   margin-top: 3px;
   font-size: 12px;
 }
 .food:hover,
-.matches button:hover,
 .preset button:hover {
   background: #f5f8f4;
 }
@@ -1001,12 +993,6 @@ dialog .chips button {
 dialog .chips .empty {
   grid-column: 1 / -1;
 }
-.matches button > svg {
-  margin-left: auto;
-}
-.matches {
-  min-height: 6em;
-}
 .empty {
   text-align: center;
   padding: 20px;
@@ -1160,13 +1146,6 @@ dialog .chips .empty {
   .brand svg {
     width: 32px;
     height: 32px;
-  }
-  .top-right > button:first-child {
-    width: 36px;
-    margin: 0;
-  }
-  .top-right span {
-    display: none;
   }
   nav {
     gap: 17px;
@@ -1340,8 +1319,7 @@ dialog .chips .empty {
   nav {
     gap: 13px;
   }
-  .top-right .icon,
-  .top-right > button:first-child {
+  .top-right .icon {
     width: 31px;
   }
   .top-right svg {
@@ -1496,14 +1474,6 @@ dialog .chips .empty {
   }
 }
 
-.done {
-  background: var(--soft);
-  color: var(--green);
-  font-size: 11px;
-  padding: 3px 6px;
-  margin-left: 7px;
-  border-radius: 5px;
-}
 .pieces {
   max-width: 98%;
 }

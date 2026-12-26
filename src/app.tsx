@@ -1,7 +1,5 @@
 import { useState, useEffect, useMemo, useRef, type ReactNode, type CSSProperties } from 'react'
 import {
-  Bookmark,
-  History,
   ChefHat,
   FlaskConical,
   CircleHelp,
@@ -48,15 +46,7 @@ import { sample } from './timeline.ts'
 import { cutRange, type Manual } from './engine.ts'
 import { useLesson } from './useLesson.ts'
 import { formatRoute, parseRoute, routeModes as modes, type RouteMode as Mode } from './url.ts'
-import {
-  copyLink,
-  load,
-  openingQuery,
-  revealChosen,
-  showQuery,
-  store,
-  thumbnail,
-} from './platform.ts'
+import { copyLink, openingQuery, revealChosen, showQuery, thumbnail } from './platform.ts'
 
 function Icon({
   title,
@@ -82,18 +72,6 @@ function Icon({
       {children}
     </button>
   )
-}
-function read(key: string): string[] {
-  try {
-    return JSON.parse(load('cutlab-' + key) || '[]')
-  } catch {
-    return []
-  }
-}
-function write(key: string, data: string[]) {
-  try {
-    store('cutlab-' + key, JSON.stringify(data))
-  } catch {}
 }
 function clock(t: number) {
   return [
@@ -122,8 +100,6 @@ const ingredients = Array.from(new Set(foods.map(ingredientName)), (name) => {
   const cover = forms.find((f) => f.name.includes('·整')) ?? forms[0]
   return { name, forms, cover }
 })
-const keyFor = (f: Food, c: string) => f.id + '-' + c
-const lessons = foods.flatMap((f) => f.cuts.map((c) => ({ f, c, key: keyFor(f, c) })))
 const speeds = [0.25, 0.5, 1, 1.5, 2]
 function Reference({ href, children }: { href: string; children: ReactNode }) {
   return (
@@ -146,9 +122,6 @@ export function App() {
   const [query, search] = useState(''),
     [keyword, lookup] = useState(''),
     [category, filter] = useState(categories[0])
-  const [completed, complete] = useState(() => read('completed'))
-  const [bookmarks, save] = useState(() => read('saved')),
-    [recent, record] = useState(() => read('history'))
   const [guides, setGuides] = useState(defaults),
     [camera, setCamera] = useState<CameraName>('等轴视角')
   const [inspect, inspectAs] = useState<Inspect>('live'),
@@ -178,10 +151,8 @@ export function App() {
   )
   const { lesson: l, view, time, play, playing, seek, toggle, move, busy } = player
   const total = l?.duration ?? 0,
-    frame = l && sample(l, time),
-    key = keyFor(food, cut)
-  const current = methods[cut],
-    saved = bookmarks.includes(key)
+    frame = l && sample(l, time)
+  const current = methods[cut]
   const { steps } = player
   const active = steps.findLastIndex((s) => time >= s.at)
   const panel = useRef<HTMLDialogElement>(null)
@@ -209,25 +180,6 @@ export function App() {
         copyTimer.current = setTimeout(() => setCopied(false), 1600)
       })
       .catch(() => {})
-  }
-  useEffect(() => {
-    if (l && !lab) {
-      const items = [key, ...read('history').filter((e) => e !== key)].slice(0, 20)
-      record(items)
-      write('history', items)
-    }
-  }, [l, lab])
-  useEffect(() => {
-    if (!lab && l && time >= l.duration && !completed.includes(key)) {
-      const done = [key, ...completed]
-      complete(done)
-      write('completed', done)
-    }
-  }, [time, total, lab, l, key])
-  function mark() {
-    const next = saved ? bookmarks.filter((k) => k !== key) : [key, ...bookmarks]
-    save(next)
-    write('saved', next)
   }
   function revealIngredient(f: Food) {
     if (list.some(({ matches }) => matches.includes(f))) return
@@ -700,8 +652,8 @@ export function App() {
               <ChartNoAxesColumnIncreasing />
               {current.level}
             </span>
-            <div className="title-actions">
-              {copyLink && (
+            {copyLink && (
+              <div className="title-actions">
                 <Icon
                   title={copied ? '已复制链接' : '复制课程链接'}
                   action={copy}
@@ -709,11 +661,8 @@ export function App() {
                 >
                   {copied ? <Check /> : <Link2 />}
                 </Icon>
-              )}
-              <Icon title={saved ? '取消收藏' : '收藏课程'} action={mark} selected={saved}>
-                <Bookmark fill={saved ? 'currentColor' : 'none'} />
-              </Icon>
-            </div>
+              </div>
+            )}
           </div>
           {mode !== '分步教学' && <p>{current.goal}</p>}
         </div>
@@ -795,19 +744,10 @@ export function App() {
       </div>
     </>
   )
-  const choosingCut = dialog === '可用刀法'
-  const options = dialog === '最近查看' ? recent : dialog === '我的收藏' ? bookmarks : []
-  const terms = keyword.trim().toLowerCase().split(/\s+/)
-  const matches = (
-    choosingCut
-      ? lessons.filter(({ f }) => f === food)
-      : options.map((k) => lessons.find((item) => item.key === k)!).filter(Boolean)
-  ).filter(({ f, c }) => {
-    const text = [choosingCut ? '' : foodKeywords(f), methods[c].name, methods[c].alias]
-      .join(' ')
-      .toLowerCase()
-    return terms.every((term) => text.includes(term))
-  })
+  const term = keyword.trim().toLowerCase()
+  const matches = food.cuts.filter((c) =>
+    [methods[c].name, methods[c].alias].join(' ').toLowerCase().includes(term),
+  )
   return (
     <div className={'app ' + (immersive ? 'immersive' : '')} onClick={() => open('')}>
       <header className="top">
@@ -852,13 +792,6 @@ export function App() {
           </button>
         </nav>
         <div className="top-right">
-          <button aria-label="我的收藏" onClick={() => browse('我的收藏')}>
-            <Bookmark />
-            <span>我的收藏</span>
-          </button>
-          <Icon title="最近查看" action={() => browse('最近查看')}>
-            <History />
-          </Icon>
           <Icon title="使用帮助" action={() => browse('使用帮助')}>
             <CircleHelp />
           </Icon>
@@ -1173,38 +1106,14 @@ export function App() {
               <label className="search">
                 <Search />
                 <input
-                  placeholder={choosingCut ? '搜索刀法或别名' : '搜索刀法、别名或食材'}
+                  placeholder="搜索刀法或别名"
                   value={keyword}
                   onChange={(e) => lookup(e.target.value)}
                 />
               </label>
-              <div className={choosingCut ? 'chips' : 'matches'}>
-                {matches.map(({ f, c, key: k }) =>
-                  choosingCut ? (
-                    cutButton(c)
-                  ) : (
-                    <button key={k} onClick={() => select(f, c)}>
-                      <Thumb food={f} />
-                      <span>
-                        {f.name} · {methods[c].name}
-                        {completed.includes(k) && <span className="done">已学</span>}
-                        <small>
-                          {methods[c].level} · {methods[c].size}
-                        </small>
-                      </span>
-                      <ChevronRight />
-                    </button>
-                  ),
-                )}
-                {!matches.length && (
-                  <p className="empty">
-                    {dialog === '我的收藏' && !keyword
-                      ? '点击刀法旁的书签，保存常学的课程。'
-                      : choosingCut
-                        ? '没有匹配的刀法'
-                        : '没有匹配的课程'}
-                  </p>
-                )}
+              <div className="chips">
+                {matches.map(cutButton)}
+                {!matches.length && <p className="empty">没有匹配的刀法</p>}
               </div>
             </>
           )}

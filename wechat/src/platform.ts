@@ -48,9 +48,6 @@ export async function loadLesson(
   }
 }
 
-export const load = (key: string) => Taro.getStorageSync(key)
-export const store = (key: string, value: string) => Taro.setStorageSync(key, value)
-
 let query = ''
 export const sharedQuery = () => query
 export const showQuery = (next: string) => {
