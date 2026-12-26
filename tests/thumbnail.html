@@ -67,7 +67,7 @@
         camera.bottom = centre.y - half
         camera.updateProjectionMatrix()
         renderer.render(scene, camera)
-        photos[f.id] = renderer.domElement.toDataURL('image/webp', 0.95).split(',')[1]
+        photos[f.id] = renderer.domElement.toDataURL('image/webp', 0.8).split(',')[1]
       }
       return photos
     }

@@ -157,7 +157,17 @@ export function pack(lessons: Record<string, Lesson>): Uint8Array {
   write(joins, 1)
   write(starts, 1)
   write(tips, 1)
-  for (const list of [far, gaps, lengths]) write(list, 3)
+  // Most vertex deltas fit in one byte. Keep the exceptions in a separate stream.
+  write(
+    far.map((v) => Math.min(v, 255)),
+    1,
+  )
+  write(
+    far.filter((v) => v >= 255),
+    3,
+  )
+  write(gaps, 3)
+  write(lengths, 3)
   for (let axis = 0; axis < 3; axis++) {
     // Many coordinates repeat an earlier one exactly, such as those on a straight cut.
     const latest = new Map<number, number>(),
@@ -185,6 +195,7 @@ export function unpack(buffer: ArrayBuffer) {
   function read(width: number) {
     let count = 0
     for (let shift = 0; shift < 32; shift += 8) count |= bytes[at++] << shift
+    if (width === 1) return bytes.subarray(at, (at += count))
     const list = new Uint32Array(count)
     for (let shift = 0; shift < width * 8; shift += 8)
       for (let i = 0; i < count; i++) list[i] |= bytes[at++] << shift
@@ -198,7 +209,8 @@ export function unpack(buffer: ArrayBuffer) {
   const joins = read(1),
     starts = read(1),
     tips = read(1),
-    far = read(3),
+    far = read(1),
+    overflow = read(3),
     gaps = read(3),
     lengths = read(3)
   const triangleCount = tips.length
@@ -226,12 +238,16 @@ export function unpack(buffer: ArrayBuffer) {
     edgeCount = 0,
     start = 0,
     farCount = 0,
+    extra = 0,
     lastFar = 0
   function vertex(code: number) {
     let id
     if (code === 0) id = vertices++
     else if (code <= recent) id = seen[(seenCount - code) & (recent - 1)]
-    else id = lastFar += unzigzag(far[farCount++])
+    else {
+      const delta = far[farCount++]
+      id = lastFar += unzigzag(delta === 255 ? overflow[extra++] : delta)
+    }
     seen[seenCount++ & (recent - 1)] = id
     return id
   }

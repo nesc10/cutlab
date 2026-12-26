@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { brotliDecompressSync } from 'node:zlib'
-import Module from '../.engine/manifold.js'
+import Module from '../.engine/ready.cjs'
 import { buildLesson } from '../src/engine.ts'
 import { unpackLesson } from '../src/lessonFile.ts'
 import { unpack } from '../src/lessonPack.ts'
@@ -12,7 +12,8 @@ import { foods } from '../src/produce.ts'
 import { solid } from './solid.ts'
 
 const [shard = 0, shards = 1] = process.argv.slice(2).map(Number)
-const wasm = brotliDecompressSync(readFileSync('.engine/manifold.wasm.br'))
+assert.deepEqual(readFileSync('.engine/ready.cjs'), readFileSync('dist-wechat/engine/ready.js'))
+const wasm = brotliDecompressSync(readFileSync('dist-wechat/engine/manifold.wasm.br'))
 const api = await Module({
   instantiateWasm(imports, done) {
     WebAssembly.instantiate(wasm, imports).then(({ instance }) => done(instance))
@@ -52,18 +53,18 @@ for (const [food, cut] of lessons) {
     )
     assert.deepEqual(p.indices, expected.pieces[i].indices)
   })
-  const files = ['dist-wechat/foods/' + food.id + '/lessons.br']
-  if (food === foods[0] && cut === food.cuts[0]) files.push('dist-wechat/opening.br')
-  for (const file of files) {
-    const own = open(file)(cut),
-      name = file + ' ' + cut
-    assert.deepEqual(plain(own), plain(expected), name)
-    // Triangles are stored in another order in the package.
-    const ids = new Map()
-    expected.pieces.forEach((p, i) => {
-      assert.equal(own.pieces[i].vertices.length, p.vertices.length, name)
-      assert.ok(solid(own.pieces[i], ids).equals(solid(p, ids)), name)
-    })
-  }
+  const filePath =
+    food === foods[0] && cut === food.cuts[0]
+      ? 'dist-wechat/opening.br'
+      : 'dist-wechat/foods/' + food.id + '/lessons.br'
+  const own = open(filePath)(cut),
+    name = filePath + ' ' + cut
+  assert.deepEqual(plain(own), plain(expected), name)
+  // Triangles are stored in another order in the package.
+  const ids = new Map()
+  expected.pieces.forEach((p, i) => {
+    assert.equal(own.pieces[i].vertices.length, p.vertices.length, name)
+    assert.ok(solid(own.pieces[i], ids).equals(solid(p, ids)), name)
+  })
 }
 console.log(lessons.length, 'lessons identical, slowest', Math.round(slowest), 'ms')

@@ -48,3 +48,16 @@ test('packed lessons keep every triangle bit for bit', () => {
     })
   }
 })
+
+test('distant vertex references survive byte overflow and reuse', () => {
+  const seq = Array.from({ length: 300 }, (_, i) => i)
+  const mesh = {
+    ...piece([], []),
+    vertices: new Float32Array(seq.flatMap((i) => [i, i / 3, -i])),
+    indices: new Uint32Array([...seq, 0, 239, 7, 212, 38, 9]),
+    skinEnd: seq.length,
+  }
+  const read = unpack(pack({ test: { ...lesson, pieces: [mesh] } }).buffer as ArrayBuffer)
+  const ids = new Map<string, number>()
+  assert.deepEqual(solid(read('test').pieces[0], ids), solid(mesh, ids))
+})
