@@ -40,7 +40,7 @@
 
 - 微信检查运行的是真实产物，模板和样式由微信的编译器处理，但环境是模拟的。真机的 WebGL、WebAssembly、滑块和选择器要在微信开发者工具和手机上确认。
 - 微信需要基础库 2.24.0 或以上，iOS 建议 15.4 或以上。WebGL 不支持真机调试，要用预览。
-- 上传微信前，把 `wechat/project.config.json` 里的 `appid` 换成自己的。
+- `wechat/project.config.json` 里的 `appid` 是已注册的“Cutlab刀工”，换账号时改这里。小程序备案完成前不能发布。
 
 ## 依据
 
