@@ -83,7 +83,6 @@ execFileSync(here('node_modules/.bin/taro'), ['build', '--type', 'weapp'], {
 // Every food has a package of its own, downloaded when it is first chosen. The opening lesson is in
 // the main package, so the first scene needs no download.
 const packages = ['engine', ...foods.map((f) => 'foods/' + f.id)]
-const opening = foods[0].id + '-' + foods[0].cuts[0]
 for (const root of packages) {
   mkdirSync(out + '/' + root, { recursive: true })
   writeFileSync(out + '/' + root + '/ready.js', '')
@@ -98,17 +97,20 @@ for (const root of packages) {
 copyFileSync(here('../.engine/manifold.wasm.br'), out + '/engine/manifold.wasm.br')
 const compress = promisify(brotliCompress)
 await Promise.all(
-  foods.flatMap((f) =>
-    f.cuts.map(async (cut) => {
+  foods.map(async (f) => {
+    const lessons = {}
+    for (const cut of f.cuts) {
       const file = readFileSync(here('../public/lessons/' + f.id + '-' + cut + '.bin'))
-      const lesson = await unpackLesson(
+      lessons[cut] = await unpackLesson(
         file.buffer.slice(file.byteOffset, file.byteOffset + file.length),
       )
-      const name = f.id + '-' + cut
-      const folder = name === opening ? '/' : '/foods/' + f.id + '/'
-      writeFileSync(out + folder + name + '.br', await compress(pack(lesson)))
-    }),
-  ),
+    }
+    writeFileSync(out + '/foods/' + f.id + '/lessons.br', await compress(pack(lessons)))
+    if (f === foods[0]) {
+      const [cut] = f.cuts
+      writeFileSync(out + '/opening.br', await compress(pack({ [cut]: lessons[cut] })))
+    }
+  }),
 )
 // The developer tools only follow literal paths.
 writeFileSync(

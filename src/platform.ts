@@ -1,5 +1,6 @@
 // Website implementation. The WeChat build replaces this module with its own file of the same
 // shape, so everything that imports it stays shared.
+import type { ReactNode } from 'react'
 import type { Lesson, Manual } from './engine.ts'
 import type { Food } from './produce.ts'
 import { unpackLesson } from './lessonFile.ts'
@@ -43,7 +44,7 @@ export const copyLink: (() => Promise<void>) | undefined = async () =>
 export const thumbnail = (id: string) => import.meta.env.BASE_URL + 'produce/' + id + '.webp'
 
 // The website carries no advertising.
-export const Banner = () => null
+export const Banner = ({ children }: { children: ReactNode }) => children
 
 export function revealChosen(list: HTMLElement | null, block: ScrollLogicalPosition) {
   list?.querySelector('.food.chosen')?.scrollIntoView({ block })

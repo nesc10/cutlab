@@ -637,6 +637,24 @@ export function App() {
     </button>
   )
   const { name, forms } = ingredients.find((item) => item.forms.includes(food))!
+  const tip = (
+    <button className="tip" onClick={() => details(!more)}>
+      <Lightbulb />
+      <span>
+        刀工小贴士
+        <small>
+          {more
+            ? food.meat
+              ? meatSafety
+              : safety
+            : cut === 'roll'
+              ? '细处多切一点，粗处少切一点，让每块大小更接近。'
+              : current.error}
+        </small>
+      </span>
+      <ChevronRight />
+    </button>
+  )
   const lessonPanel = (
     <>
       <div className="cut-section">
@@ -673,6 +691,10 @@ export function App() {
             )}
           </div>
           {mode !== '分步教学' && <p>{current.goal}</p>}
+        </div>
+        {/* The space for a banner on WeChat. The tip keeps it filled while there is none. */}
+        <div className="banner">
+          <Banner>{tip}</Banner>
         </div>
         <div className="tabs">
           {['刀法步骤', '要点提示'].map((t) => (
@@ -729,22 +751,6 @@ export function App() {
               </div>
             )}
             {inspectControls}
-            <button className="tip" onClick={() => details(!more)}>
-              <Lightbulb />
-              <span>
-                刀工小贴士
-                <small>
-                  {more
-                    ? food.meat
-                      ? meatSafety
-                      : safety
-                    : cut === 'roll'
-                      ? '细处多切一点，粗处少切一点，让每块大小更接近。'
-                      : current.error}
-                </small>
-              </span>
-              <ChevronRight />
-            </button>
           </>
         ) : (
           info
@@ -1073,7 +1079,6 @@ export function App() {
             </div>
           )}
           {lab ? experiment : lessonPanel}
-          <Banner />
         </aside>
       </main>
       <dialog

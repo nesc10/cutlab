@@ -2,13 +2,14 @@
 // and so must the lesson files in its packages.
 // Usage: node --experimental-strip-types tests/engine.mjs [shard] [shards]
 import assert from 'node:assert/strict'
-import { existsSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { brotliDecompressSync } from 'node:zlib'
 import Module from '../.engine/manifold.js'
 import { buildLesson } from '../src/engine.ts'
 import { unpackLesson } from '../src/lessonFile.ts'
 import { unpack } from '../src/lessonPack.ts'
 import { foods } from '../src/produce.ts'
+import { solid } from './solid.ts'
 
 const [shard = 0, shards = 1] = process.argv.slice(2).map(Number)
 const wasm = brotliDecompressSync(readFileSync('.engine/manifold.wasm.br'))
@@ -22,11 +23,13 @@ api.setup()
 const lessons = foods
   .flatMap((f) => f.cuts.map((c) => [f, c]))
   .filter((_, i) => i % shards === shard)
-const corners = ({ vertices, indices }) => {
-  const list = new Float32Array(indices.length * 3)
-  for (let i = 0; i < indices.length; i++)
-    for (let axis = 0; axis < 3; axis++) list[i * 3 + axis] = vertices[indices[i] * 3 + axis]
-  return Buffer.from(list.buffer)
+const packed = new Map()
+function open(path) {
+  if (!packed.has(path)) {
+    const raw = brotliDecompressSync(readFileSync(path))
+    packed.set(path, unpack(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length)))
+  }
+  return packed.get(path)
 }
 let slowest = 0
 for (const [food, cut] of lessons) {
@@ -49,12 +52,18 @@ for (const [food, cut] of lessons) {
     )
     assert.deepEqual(p.indices, expected.pieces[i].indices)
   })
-  const name = food.id + '-' + cut + '.br'
-  const own = 'dist-wechat/foods/' + food.id + '/' + name
-  const raw = brotliDecompressSync(readFileSync(existsSync(own) ? own : 'dist-wechat/' + name))
-  const packed = unpack(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length))
-  assert.deepEqual(plain(packed), plain(expected), name)
-  // Vertices are renumbered in the package, so corners are compared in triangle order.
-  expected.pieces.forEach((p, i) => assert.ok(corners(packed.pieces[i]).equals(corners(p)), name))
+  const files = ['dist-wechat/foods/' + food.id + '/lessons.br']
+  if (food === foods[0] && cut === food.cuts[0]) files.push('dist-wechat/opening.br')
+  for (const file of files) {
+    const own = open(file)(cut),
+      name = file + ' ' + cut
+    assert.deepEqual(plain(own), plain(expected), name)
+    // Triangles are stored in another order in the package.
+    const ids = new Map()
+    expected.pieces.forEach((p, i) => {
+      assert.equal(own.pieces[i].vertices.length, p.vertices.length, name)
+      assert.ok(solid(own.pieces[i], ids).equals(solid(p, ids)), name)
+    })
+  }
 }
 console.log(lessons.length, 'lessons identical, slowest', Math.round(slowest), 'ms')
