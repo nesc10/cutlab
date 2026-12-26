@@ -2,7 +2,8 @@
 <body style="margin: 0">
   <script type="module">
     import * as T from 'three'
-    import { foodMaterial, geometry, add, stalk } from '../src/objects.ts'
+    import { foodMaterial, add, stalk } from '../src/objects.ts'
+    import { pieceBatch } from '../src/pieceBatch.ts'
     import { foods } from '../src/produce.ts'
     import { unpackLesson } from '../src/lessonFile.ts'
     const renderer = new T.WebGLRenderer({
@@ -25,7 +26,9 @@
         const sun = new T.DirectionalLight(0xfff8ee, 2.6)
         sun.position.set(-140, 320, 110)
         scene.add(group, new T.HemisphereLight(0xffffff, 0xffd9ab, 1.6), sun)
-        const mesh = add(group, geometry(l.pieces[0]), [
+        const stock = pieceBatch([l.pieces[0]])
+        stock.place(0, 0, new T.Vector3())
+        add(group, stock.geometry, [
           foodMaterial(f, true),
           foodMaterial(f, false),
         ])

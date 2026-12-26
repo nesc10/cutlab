@@ -9,8 +9,9 @@ declare const wx: any
 
 export const rendererOptions = {
   alpha: true,
-  antialias: true,
-  powerPreference: 'high-performance',
+  // Avoid a multisampled drawing buffer on phones. Pause uses a higher pixel ratio.
+  antialias: false,
+  powerPreference: 'default',
 } as const
 
 const measure = (id: string): Promise<any> =>
@@ -124,15 +125,24 @@ export async function createSurface(container) {
   canvas.removeEventListener ??= () => {}
   setFrameSource(canvas)
   const renderer = new T.WebGLRenderer({ ...rendererOptions, canvas, context })
-  // There is no resize event for an element, so the canvas is measured now and then.
+  let disposed = false
   let resized = () => {}
-  const watch = setInterval(async () => {
-    const found = await measure(id)
-    if (!found?.width || (found.width === size.w && found.height === size.h)) return
-    size.w = found.width
-    size.h = found.height
-    resized()
-  }, 250)
+  const checkSize = () =>
+    Taro.nextTick(async () => {
+      if (disposed) return
+      const found = await measure(id)
+      if (
+        disposed ||
+        !found?.width ||
+        !found.height ||
+        (found.width === size.w && found.height === size.h)
+      )
+        return
+      size.w = found.width
+      size.h = found.height
+      resized()
+    })
+  wx.onWindowResize(checkSize)
   return {
     renderer,
     pointer: pointerTarget(element, () => size) as unknown as HTMLElement,
@@ -172,11 +182,13 @@ export async function createSurface(container) {
         },
       }
     },
+    checkSize,
     onResize(resize: () => void) {
       resized = resize
     },
     dispose() {
-      clearInterval(watch)
+      disposed = true
+      wx.offWindowResize(checkSize)
       setFrameSource(undefined)
       container.textContent = ''
     },
@@ -202,8 +214,10 @@ export function paint(
     g.arcTo(x, y, x + rw, y, r)
     g.closePath()
   }
-  if (picture) g.drawImage(picture.image, 0, 0, width, height)
-  else {
+  if (picture) {
+    g.drawImage(picture.image, 0, 0, width, height)
+    delete pictures[name]
+  } else {
     g.scale(width / w, height / h)
     draw(g)
   }
@@ -214,6 +228,7 @@ export function paint(
   for (let y = 0; y < height; y++)
     flipped.set(data.subarray(y * row, (y + 1) * row), (height - 1 - y) * row)
   const map = new T.DataTexture(flipped, width, height)
+  map.anisotropy = 2
   map.magFilter = T.LinearFilter
   map.minFilter = T.LinearMipmapLinearFilter
   map.generateMipmaps = true

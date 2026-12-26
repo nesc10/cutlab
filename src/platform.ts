@@ -49,3 +49,6 @@ export const Banner = ({ children }: { children: ReactNode }) => children
 export function revealChosen(list: HTMLElement | null, block: ScrollLogicalPosition) {
   list?.querySelector('.food.chosen')?.scrollIntoView({ block })
 }
+
+export const requestFrame = (tick: FrameRequestCallback) => requestAnimationFrame(tick)
+export const cancelFrame = (id: number) => cancelAnimationFrame(id)

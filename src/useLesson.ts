@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { type Food } from './produce.ts'
 import type { Lesson, Manual } from './engine.ts'
 import { jump, lessonSteps, stops } from './timeline.ts'
-import { loadLesson } from './platform.ts'
+import { cancelFrame, loadLesson, requestFrame } from './platform.ts'
 import type { Viewer } from './viewer.ts'
 import type { Guides, Inspect } from './settings.ts'
 
@@ -14,6 +14,7 @@ export function useLesson(
   inspect: Inspect,
   piece: number,
   guides: Guides,
+  visible: boolean,
   preview?: Manual,
 ) {
   const [lesson, setLesson] = useState<Lesson>(),
@@ -25,6 +26,7 @@ export function useLesson(
     [loop, repeat] = useState(false)
   const host = useRef<HTMLDivElement>(null),
     view = useRef<Viewer | null>(null),
+    ready = useRef<Promise<void> | null>(null),
     clock = useRef(0)
   const cache = useRef<{ key: string; lesson: Lesson } | null>(null)
   const [busy, setBusy] = useState(true)
@@ -40,14 +42,15 @@ export function useLesson(
   }
   useEffect(() => {
     let active = true
-    import('./viewer.ts')
+    ready.current = import('./viewer.ts')
       .then(({ createViewer }) => createViewer(host.current!))
       .then((viewer) => {
         if (!active) return viewer.dispose()
         view.current = viewer
-        reload((n) => n + 1)
       })
-      .catch(() => fallback(true))
+      .catch(() => {
+        if (active) fallback(true)
+      })
     return () => {
       active = false
       view.current?.dispose()
@@ -63,9 +66,7 @@ export function useLesson(
       setLesson(undefined)
       seek(0)
     }
-    if (!retry && !unsupported) return
-    const base = opened ? 0.1 : 0.4
-    const report = (done: number) => setProgress(base + (1 - base) * done)
+    const report = (done: number) => setProgress(0.1 + 0.9 * done)
     report(0)
     const receive = (l: Lesson) => {
       if (controller.signal.aborted) return
@@ -85,13 +86,15 @@ export function useLesson(
       setBusy(false)
       setError(msg)
     }
-    if (!manual && cache.current?.key === key) receive(cache.current.lesson)
-    else
-      loadLesson(food, cut, manual?.cuts, controller.signal, report)
-        .then(receive)
-        .catch((error: Error) => failure(error.message))
+    const data =
+      !manual && cache.current?.key === key
+        ? cache.current.lesson
+        : loadLesson(food, cut, manual?.cuts, controller.signal, report)
+    Promise.all([data, ready.current])
+      .then(([l]) => receive(l))
+      .catch((error: Error) => failure(error.message))
     return () => controller.abort()
-  }, [food, cut, manual, retry, unsupported])
+  }, [food, cut, manual, retry])
   function move(by: number, knife = false) {
     if (!lesson) return
     play(false)
@@ -111,7 +114,8 @@ export function useLesson(
     play(!playing)
   }
   useEffect(() => {
-    if (!lesson || busy) return
+    if (!lesson || busy || !visible) return
+    view.current?.setPlaying(playing)
     const draw = () =>
       view.current?.draw(clock.current, guides, inspect, piece, !playing ? preview : undefined)
     draw()
@@ -121,12 +125,19 @@ export function useLesson(
       : lesson.duration
     let prev = performance.now(),
       last = prev,
+      next = 0,
       raf = 0
     function tick(now: number) {
-      clock.current = Math.min(
-        target,
-        clock.current + (Math.max(0, Math.min(100, now - prev)) * speed) / 1000,
-      )
+      // Cap rendering on high-refresh screens without changing lesson time.
+      if (now < next - 2 && now >= prev) {
+        raf = requestFrame(tick)
+        return
+      }
+      if (now - next > 1000 / 60 || now < prev) next = now
+      next += 1000 / 60
+      const elapsed = Math.max(0, Math.min(100, now - prev))
+      view.current?.frameTime(elapsed)
+      clock.current = Math.min(target, clock.current + (elapsed * speed) / 1000)
       prev = now
       draw()
       if (clock.current >= target) {
@@ -136,18 +147,19 @@ export function useLesson(
           play(false)
           return
         }
-      } else if (now - last > 65) {
+      } else if (now - last >= 100) {
         last = now
         setTime(clock.current)
       }
-      raf = requestAnimationFrame(tick)
+      raf = requestFrame(tick)
     }
-    raf = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(raf)
+    raf = requestFrame(tick)
+    return () => cancelFrame(raf)
   }, [
     lesson,
     busy,
     playing,
+    visible,
     retry,
     speed,
     loop,

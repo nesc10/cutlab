@@ -116,7 +116,7 @@ const logo = (
     <path d="m18 14-4-6m6 5 3-6" stroke="white" strokeWidth="2.7" strokeLinecap="round" />
   </svg>
 )
-export function App() {
+export function App({ visible = true, wide = true }: { visible?: boolean; wide?: boolean }) {
   const initial = useMemo(() => parseRoute(openingQuery(), foods), [])
   const [food, choose] = useState(initial.food),
     [cut, method] = useState(initial.cut)
@@ -155,9 +155,13 @@ export function App() {
     inspect,
     piece,
     guides,
+    visible,
     lab ? manual : undefined,
   )
   const { lesson: l, view, time, play, playing, seek, toggle, move, busy } = player
+  useEffect(() => {
+    if (visible) view.current?.checkSize()
+  }, [immersive, visible])
   const total = l?.duration ?? 0,
     frame = l && sample(l, time)
   const current = methods[cut]
@@ -325,7 +329,7 @@ export function App() {
       }))
       .filter(({ matches }) => matches.length)
   }, [category, query])
-  const controls = (
+  const controls = (wide || dialog === '食材库') && (
     <>
       <header className="section-title">
         <h2>食材库</h2>
@@ -827,9 +831,11 @@ export function App() {
         </div>
       </header>
       <main>
-        <aside className="left" ref={sidebar}>
-          {controls}
-        </aside>
+        {wide && (
+          <aside className="left" ref={sidebar}>
+            {controls}
+          </aside>
+        )}
         <div className="mobile-select">
           <button onClick={() => browse('食材库')}>
             <Thumb food={food} />

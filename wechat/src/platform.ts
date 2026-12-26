@@ -13,6 +13,12 @@ declare const wx: any
 declare const BANNER_UNIT: string
 declare const __non_webpack_require__: any
 
+// Import explicitly: Taro otherwise substitutes its timer-based RAF shim.
+export {
+  requestAnimationFrame as requestFrame,
+  cancelAnimationFrame as cancelFrame,
+} from './globals.ts'
+
 // Sharing goes through the WeChat menu.
 export const copyLink = undefined
 
