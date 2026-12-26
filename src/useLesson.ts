@@ -120,6 +120,7 @@ export function useLesson(
       view.current?.draw(clock.current, guides, inspect, piece, !playing ? preview : undefined)
     draw()
     if (!playing) return
+    const meter = view.current?.meter
     const target = stepping
       ? (chapters.find((at) => at > clock.current) ?? lesson.duration)
       : lesson.duration
@@ -140,6 +141,7 @@ export function useLesson(
       clock.current = Math.min(target, clock.current + (elapsed * speed) / 1000)
       prev = now
       draw()
+      meter?.(now)
       if (clock.current >= target) {
         if (loop && !stepping) seek(0)
         else {
@@ -154,7 +156,10 @@ export function useLesson(
       raf = requestFrame(tick)
     }
     raf = requestFrame(tick)
-    return () => cancelFrame(raf)
+    return () => {
+      cancelFrame(raf)
+      meter?.()
+    }
   }, [
     lesson,
     busy,

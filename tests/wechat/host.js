@@ -99,6 +99,11 @@ const windowInfo = () => ({
 const wx = {
   canIUse: () => true,
   getSystemInfoSync: () => ({ ...windowInfo(), platform: 'ios', SDKVersion: '3.8.0' }),
+  getAccountInfoSync: () => ({
+    miniProgram: {
+      envVersion: new URLSearchParams(location.search).get('testVersion') ?? 'release',
+    },
+  }),
   getWindowInfo: windowInfo,
   onWindowResize: (fn) => window.addEventListener('resize', fn),
   offWindowResize: (fn) => window.removeEventListener('resize', fn),

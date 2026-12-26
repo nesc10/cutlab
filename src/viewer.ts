@@ -596,6 +596,7 @@ export async function createViewer(container: HTMLElement) {
       render()
     },
     checkSize: surface.checkSize,
+    meter: surface.meter,
     setPlaying(next: boolean) {
       if (!small || next === playing) return
       playing = next
