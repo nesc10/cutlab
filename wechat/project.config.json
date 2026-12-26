@@ -1,0 +1,21 @@
+{
+  "miniprogramRoot": "./",
+  "projectname": "cutlab",
+  "description": "Cutlab 刀工课堂",
+  "appid": "touristappid",
+  "compileType": "miniprogram",
+  "setting": {
+    "urlCheck": true,
+    "es6": false,
+    "enhance": false,
+    "postcss": false,
+    "minified": false
+  },
+  "packOptions": {
+    "include": [
+      { "type": "suffix", "value": ".wasm.br" },
+      { "type": "folder", "value": "produce" }
+    ],
+    "ignore": []
+  }
+}

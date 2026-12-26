@@ -1,0 +1,41 @@
+/* Default look of the native components, as documented by WeChat. */
+body {
+  margin: 0;
+}
+wx-page,
+wx-view,
+wx-picker,
+wx-slider,
+wx-input,
+wx-canvas {
+  display: block;
+}
+wx-image {
+  display: inline-block;
+  width: 320px;
+  height: 240px;
+  overflow: hidden;
+}
+wx-canvas {
+  width: 300px;
+  height: 150px;
+}
+wx-slider {
+  margin: 10px 18px;
+}
+wx-image > img,
+wx-canvas > canvas,
+wx-slider > input,
+wx-input > input {
+  display: block;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  outline: none;
+  touch-action: none;
+}

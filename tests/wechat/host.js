@@ -1,0 +1,318 @@
+// A small stand-in for the WeChat client, so the built mini program can run in a browser.
+// Templates and styles come from WeChat's own compilers. The logic layer sees no browser globals.
+// It cannot show how a phone's WebGL, WebAssembly or native components behave.
+const modules = {}
+window.define = (path, factory) => (modules[path] = { factory })
+function load(path) {
+  const module = modules[path]
+  if (!module) throw Error('missing module ' + path)
+  if (!module.exports) {
+    module.exports = {}
+    const base = path.split('/').slice(0, -1)
+    const require = (request) => {
+      const parts = [...base]
+      for (const part of request.replace(/\.js$/, '').split('/'))
+        if (part === '..') parts.pop()
+        else if (part !== '.' && part) parts.push(part)
+      return load(parts.join('/') + '.js')
+    }
+    module.factory(
+      require,
+      module,
+      module.exports,
+      language,
+      wx,
+      host.App,
+      host.Page,
+      host.Component,
+      () => ({}),
+      () => host.pages,
+      WXWebAssembly,
+    )
+  }
+  return module.exports
+}
+// Only the language itself is offered as a global object.
+const language = {}
+for (const name of [
+  'Object',
+  'Array',
+  'Map',
+  'Set',
+  'WeakMap',
+  'WeakSet',
+  'Promise',
+  'Symbol',
+  'Math',
+  'JSON',
+  'Date',
+  'Number',
+  'String',
+  'Boolean',
+  'RegExp',
+  'Error',
+  'TypeError',
+  'Reflect',
+  'Proxy',
+  'setTimeout',
+  'clearTimeout',
+  'setInterval',
+  'clearInterval',
+  'console',
+])
+  language[name] = window[name]
+
+const WXWebAssembly = {
+  async instantiate(path, imports) {
+    if (typeof path !== 'string' || !/^\/[\w/]+\.wasm(\.br)?$/.test(path))
+      throw Error('package path required')
+    // The test server sends the packaged Brotli file decoded.
+    return WebAssembly.instantiate(await (await fetch(path)).arrayBuffer(), imports)
+  },
+}
+
+const storage = JSON.parse(localStorage.getItem('storage') || '{}')
+const calls = (window.calls = [])
+const windowInfo = () => ({
+  windowWidth: innerWidth,
+  windowHeight: innerHeight,
+  screenWidth: innerWidth,
+  screenHeight: innerHeight,
+  pixelRatio: devicePixelRatio,
+  statusBarHeight: 20,
+})
+const wx = {
+  canIUse: () => true,
+  getSystemInfoSync: () => ({ ...windowInfo(), platform: 'ios', SDKVersion: '3.8.0' }),
+  getWindowInfo: windowInfo,
+  getDeviceInfo: () => ({ platform: 'ios' }),
+  getAppBaseInfo: () => ({ SDKVersion: '3.8.0' }),
+  getLaunchOptionsSync: () => ({ path: 'pages/index/index', query: {} }),
+  getEnterOptionsSync: () => ({ path: 'pages/index/index', query: {} }),
+  getStorageSync: (key) => storage[key] ?? '',
+  setStorageSync(key, value) {
+    storage[key] = value
+    localStorage.setItem('storage', JSON.stringify(storage))
+  },
+  setClipboardData: (options) => calls.push(['clipboard', options.data]),
+  nextTick: (callback) => Promise.resolve().then(callback),
+  createOffscreenCanvas({ width, height }) {
+    if (Math.max(width, height) > 1365) throw Error('2D canvas is larger than 1365 px')
+    return Object.assign(document.createElement('canvas'), { width, height })
+  },
+  createSelectorQuery() {
+    const found = []
+    const query = {
+      in: () => query,
+      select(selector) {
+        return {
+          fields(wanted) {
+            found.push(() => {
+              const element = document.querySelector('wx-page ' + selector)
+              if (!element) return null
+              const { width, height } = element.getBoundingClientRect()
+              return { width, height, node: wanted.node ? canvasNode(element) : undefined }
+            })
+            return query
+          },
+        }
+      },
+      exec: (callback) => setTimeout(() => callback(found.map((read) => read()))),
+    }
+    return query
+  },
+}
+// Canvas nodes have no DOM API apart from these members.
+const nodes = new WeakMap()
+function canvasNode(element) {
+  const canvas = element.querySelector('canvas')
+  if (!nodes.has(canvas))
+    nodes.set(canvas, {
+      get width() {
+        return canvas.width
+      },
+      set width(value) {
+        canvas.width = value
+      },
+      get height() {
+        return canvas.height
+      },
+      set height(value) {
+        canvas.height = value
+      },
+      getContext(type, options) {
+        if (element.dataset.type !== 'webgl')
+          throw Error('unexpected canvas type ' + element.dataset.type)
+        return canvas.getContext(type, { ...options, preserveDrawingBuffer: true })
+      },
+      requestAnimationFrame: (callback) => requestAnimationFrame(callback),
+      cancelAnimationFrame: (id) => cancelAnimationFrame(id),
+    })
+  return nodes.get(canvas)
+}
+
+// View layer: turn the compiled template's tree into elements, reusing those already there.
+const events = {
+  bindtap: 'click',
+  bindtouchstart: 'pointerdown',
+  bindtouchmove: 'pointermove',
+  catchtouchmove: 'pointermove',
+  bindtouchend: 'pointerup',
+}
+let page
+function send(element, type, event, detail) {
+  const describe = (e) => ({ id: e.id, dataset: { sid: e.sid }, offsetLeft: 0, offsetTop: 0 })
+  const source = event.target.closest('[data-sid]') ?? element
+  const box = element.getBoundingClientRect()
+  const touch = {
+    identifier: event.pointerId ?? 0,
+    x: event.clientX - box.left,
+    y: event.clientY - box.top,
+  }
+  page.eh({
+    type,
+    timeStamp: event.timeStamp,
+    target: describe(source),
+    currentTarget: describe(element),
+    detail,
+    touches: [touch],
+    changedTouches: [touch],
+  })
+}
+function build(node) {
+  const element = document.createElement(node.tag)
+  for (const name in events)
+    if (node.attr[name])
+      element.addEventListener(events[name], (event) => {
+        if (events[name] === 'pointermove' && !event.buttons) return
+        send(element, name.replace(/^(bind|catch)/, ''), event, {})
+      })
+  const inner = {
+    'wx-canvas': 'canvas',
+    'wx-image': 'img',
+    'wx-input': 'input',
+    'wx-slider': 'input',
+  }[node.tag]
+  if (inner) {
+    element.append(document.createElement(inner))
+    if (node.tag === 'wx-slider') element.firstChild.type = 'range'
+    if (inner === 'input')
+      element.firstChild.addEventListener('input', (event) =>
+        send(element, node.tag === 'wx-slider' ? 'change' : 'input', event, {
+          value: node.tag === 'wx-slider' ? +event.target.value : event.target.value,
+        }),
+      )
+    // A touch keeps reporting to the element it started on.
+    if (inner === 'canvas')
+      element.addEventListener('pointerdown', (e) => element.setPointerCapture(e.pointerId))
+  }
+  if (node.tag === 'wx-picker')
+    // The option list is a native sheet, so tests pick an entry directly.
+    element.choose = (index) =>
+      send(element, 'change', { target: element }, { value: String(index) })
+  return element
+}
+function flatten(children, out = []) {
+  for (const child of children)
+    if (child?.tag === 'virtual') flatten(child.children, out)
+    else if (typeof child !== 'object') {
+      if (typeof out.at(-1) === 'string') out[out.length - 1] += child
+      else out.push(String(child))
+    } else out.push(child)
+  return out
+}
+function update(parent, children) {
+  const wanted = flatten(children).filter((c) => c !== '')
+  const old = new Map([...parent.childNodes].filter((n) => n.sid).map((n) => [n.sid, n]))
+  const next = wanted.map((node) => {
+    if (typeof node === 'string') return document.createTextNode(node.trim() && node)
+    const { attr } = node
+    // A node that gains or loses handlers comes from another template and is made anew.
+    const bound = Object.keys(events)
+      .filter((name) => attr[name])
+      .join()
+    let element = old.get(attr['data-sid'])
+    if (element?.bound !== bound) element = build(node)
+    element.bound = bound
+    element.sid = attr['data-sid']
+    element.dataset.sid = element.sid
+    if (attr.id) element.id = attr.id
+    if (element.className !== (attr.class ?? '')) element.className = attr.class ?? ''
+    if (element.styled !== attr.style) element.style.cssText = element.styled = attr.style ?? ''
+    const field = element.firstChild
+    if (node.tag === 'wx-image') {
+      if (!/^(data:|\/)/.test(attr.src)) throw Error('image path ' + attr.src)
+      if (field.getAttribute('src') !== attr.src) field.src = attr.src
+      field.style.objectFit = attr.mode === 'aspectFit' ? 'contain' : 'fill'
+    } else if (node.tag === 'wx-slider') {
+      Object.assign(field, {
+        min: attr.min,
+        max: attr.max,
+        step: attr.step,
+        disabled: !!attr.disabled,
+      })
+      field.value = attr.value
+      field.style.accentColor = attr.activeColor
+    } else if (node.tag === 'wx-input') {
+      field.placeholder = attr.placeholder
+      if (field.value !== attr.value) field.value = attr.value
+    } else if (node.tag === 'wx-canvas') element.dataset.type = attr.type
+    else update(element, node.children)
+    return element
+  })
+  const same =
+    next.length === parent.childNodes.length &&
+    next.every(
+      (n, i) =>
+        n === parent.childNodes[i] ||
+        (n.nodeType === 3 &&
+          parent.childNodes[i].nodeType === 3 &&
+          parent.childNodes[i].data === n.data),
+    )
+  if (!same) parent.replaceChildren(...next)
+}
+
+const host = {
+  pages: [],
+  App(app) {
+    host.app = app
+  },
+  Component() {},
+  Page(options) {
+    host.options = options
+  },
+}
+window.stats = { updates: 0, bytes: 0 }
+window.start = () => {
+  load('app.js')
+  host.app.onLaunch?.({ path: 'pages/index/index', query: {} })
+  host.app.onShow?.({})
+  load('pages/index/index.js')
+  const definition = host.options
+  const root = document.createElement('wx-page')
+  document.body.append(root)
+  const render = window.$gwx('pages/index/index.wxml')
+  page = Object.assign(Object.create(null), definition, definition.methods, {
+    route: 'pages/index/index',
+    data: structuredClone(definition.data ?? {}),
+    setData(changes, done) {
+      const plain = JSON.stringify(changes)
+      stats.updates++
+      stats.bytes += plain.length
+      for (const [path, value] of Object.entries(JSON.parse(plain))) {
+        const keys = path.replace(/\.?\[(\d+)\]/g, '.$1').split('.')
+        let target = page.data
+        for (const key of keys.slice(0, -1)) target = target[key] ??= {}
+        target[keys.at(-1)] = value
+      }
+      update(root, render(page.data, {}).children)
+      setTimeout(() => done?.())
+    },
+  })
+  host.pages.push(page)
+  window.page = page
+  const query = Object.fromEntries(new URLSearchParams(window.location.search))
+  page.onLoad(query)
+  page.onShow?.()
+  page.onReady?.()
+}

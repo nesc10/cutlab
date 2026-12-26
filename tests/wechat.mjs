@@ -1,0 +1,276 @@
+// Run the built mini program in a phone-sized browser. See wechat/host.js for what this covers.
+// Usage: node --experimental-strip-types tests/wechat.mjs [shard] [shards]   ENGINE=webkit for Safari.
+import assert from 'node:assert/strict'
+import { mkdirSync, readFileSync, readdirSync } from 'node:fs'
+import { createServer } from 'node:http'
+import { extname } from 'node:path'
+import * as playwright from 'playwright'
+import { methods } from '../src/catalog.ts'
+import { foods } from '../src/produce.ts'
+
+const [shard = 0, shards = 1] = process.argv.slice(2).map(Number)
+const at = (path) => new URL('../' + path, import.meta.url).pathname
+const built = at('dist-wechat/')
+const hidden =
+  'require,module,exports,globalThis,wx,App,Page,Component,getApp,getCurrentPages,WXWebAssembly,window,document,self,global,frames,location,navigator,localStorage,history,fetch,XMLHttpRequest,WebAssembly,Worker,performance,requestAnimationFrame,cancelAnimationFrame,ResizeObserver,AbortController,TextDecoder,Blob,matchMedia,OffscreenCanvas,HTMLElement,HTMLCanvasElement,HTMLImageElement,HTMLVideoElement,ImageData,Image,ImageBitmap,createImageBitmap,VideoFrame,WebGLRenderingContext,WebGL2RenderingContext,XRWebGLBinding,XRWebGLLayer,importScripts,process,MessageChannel,structuredClone,queueMicrotask,URL,URLSearchParams,crypto,atob,btoa'
+const scripts = readdirSync(built, { recursive: true })
+  .filter((f) => f.endsWith('.js'))
+  .map(
+    (f) =>
+      `define(${JSON.stringify(f)}, function (${hidden}) {\n${readFileSync(built + f, 'utf8')}\n});`,
+  )
+const types = {
+  '.js': 'text/javascript',
+  '.css': 'text/css',
+  '.webp': 'image/webp',
+  '.html': 'text/html',
+}
+const server = createServer((req, res) => {
+  const path = new URL(req.url, 'http://x').pathname
+  res.setHeader(
+    'content-type',
+    types[extname(path)] ?? (path === '/' ? 'text/html' : 'application/octet-stream'),
+  )
+  // No runtime code generation, as in the client.
+  res.setHeader('content-security-policy', "script-src 'self' 'wasm-unsafe-eval'")
+  if (path.endsWith('.br')) res.setHeader('content-encoding', 'br')
+  try {
+    if (path === '/') res.end(readFileSync(at('tests/wechat/index.html')))
+    else if (path === '/package.js') res.end(scripts.join('\n') + '\nstart()')
+    else if (path === '/engine/style.js')
+      // wcsc leaves a placeholder for the developer tools to fill in.
+      res.end(readFileSync(at('.engine/wechat/style.js'), 'utf8').replace('\n%s\n', '\n'))
+    else if (path.startsWith('/engine/'))
+      res.end(readFileSync(at('.engine/wechat/' + path.slice(8))))
+    else if (path.startsWith('/host.')) res.end(readFileSync(at('tests/wechat' + path)))
+    else res.end(readFileSync(built + path))
+  } catch {
+    res.removeHeader('content-encoding')
+    res.writeHead(404).end()
+  }
+}).listen(0, '127.0.0.1')
+await new Promise((ready) => server.once('listening', ready))
+const engine = process.env.ENGINE || 'chromium'
+const browser = await playwright[engine].launch({
+  args: engine === 'chromium' ? ['--enable-unsafe-swiftshader'] : [],
+})
+const dir = 'evidence/wechat-' + engine
+mkdirSync(dir, { recursive: true })
+let page
+try {
+  const address = 'http://127.0.0.1:' + server.address().port + '/'
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    deviceScaleFactor: 2,
+  })
+  page = await context.newPage()
+  page.setDefaultTimeout(20000)
+  const errors = []
+  page.on('pageerror', (e) => errors.push(e.stack.slice(0, 600)))
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text().slice(0, 400)))
+  await page.goto(address)
+  const ready = async () => {
+    await page
+      .waitForFunction(
+        () =>
+          +document.querySelector('.track .range input')?.max > 0 &&
+          !document.querySelector('.loading') &&
+          document.querySelector('.step.now'),
+        undefined,
+        { timeout: 20000 },
+      )
+      .catch((e) => {
+        throw Error(errors.join('\n') || e.message)
+      })
+    await page.waitForTimeout(80)
+  }
+  const button = (name) =>
+    page
+      .locator('.h5-button')
+      .filter({ hasText: new RegExp('^' + name + '$') })
+      .filter({ visible: true })
+      .first()
+  // The page is updated asynchronously, so counts are awaited.
+  const count = async (selector, wanted, what) => {
+    const end = Date.now() + 3000
+    while ((await page.locator(selector).count()) !== wanted) {
+      assert.ok(Date.now() < end, what)
+      await page.waitForTimeout(30)
+    }
+  }
+  await ready()
+  if (shard === 0) {
+    await page.screenshot({ path: dir + '/home.png' })
+    const underline = await page
+      .locator('.tabs .active')
+      .evaluate((e) => getComputedStyle(e, ':after').height)
+    assert.ok(parseFloat(underline) > 0, 'the chosen tab is underlined')
+    const scene = () => page.locator('.scene').screenshot()
+    const move = page.locator('.transport .h5-button')
+    await move.nth(4).click()
+    await page.waitForTimeout(150)
+    await page.screenshot({ path: dir + '/stroke.png' })
+    const before = await scene()
+    const box = await page.locator('wx-canvas').boundingBox()
+    await page.mouse.move(box.x + 200, box.y + 200)
+    await page.mouse.down()
+    await page.mouse.move(box.x + 90, box.y + 160, { steps: 5 })
+    await page.mouse.up()
+    await page.waitForTimeout(150)
+    assert.ok(!before.equals(await scene()), 'drag rotates the scene')
+    const progress = page.locator('.track .range input')
+    await move.nth(2).click()
+    await page.waitForTimeout(900)
+    await move.nth(2).click()
+    assert.ok(+(await progress.inputValue()) > 2.8, 'playback advances')
+    await page.locator('.speed .h5-select').evaluate((e) => e.choose(4))
+    await page.waitForTimeout(100)
+    assert.match(await page.locator('.speed').innerText(), /2×/)
+    await page.locator('.camera').click()
+    await button('俯视图').click()
+    await page.waitForTimeout(150)
+    await page.screenshot({ path: dir + '/top.png' })
+    await page.locator('.scene-actions .icon').first().click()
+    const guide = page.locator('.guides .h5-label').filter({ hasText: '切割面' })
+    await guide.locator('.checked').waitFor()
+    await guide.click()
+    await guide.locator('.checked').waitFor({ state: 'detached' })
+    await page.screenshot({ path: dir + '/guides.png' })
+    await button('恢复默认').click()
+    await page.locator('.method').click()
+    await count('.guides', 0, 'a tap elsewhere closes the menu')
+    // Full view changes the canvas size without a window resize.
+    const height = () => page.locator('wx-canvas canvas').evaluate((c) => c.height)
+    const small = await height()
+    await page.locator('.scene-actions .icon').last().click()
+    await page.waitForTimeout(400)
+    assert.ok((await height()) > small, 'full view enlarges the drawing buffer')
+    await page.screenshot({ path: dir + '/immersive.png' })
+    await page.locator('.scene-actions .icon').last().click()
+    await page.waitForTimeout(300)
+    await page.locator('.title-actions .icon').click()
+    await page.waitForTimeout(100)
+    await page.reload()
+    await ready()
+    await page.locator('.top-right .h5-button').first().click()
+    await count('.matches .h5-button', 1, 'saved lessons persist')
+    await page.locator('.dialog-layer').click({ position: { x: 5, y: 5 } })
+    await count('.h5-dialog', 0, 'a tap outside closes the dialog')
+    await page.locator('.mobile-select .h5-button').first().click()
+    await page.waitForTimeout(200)
+    await page.screenshot({ path: dir + '/library.png' })
+    await page.locator('.h5-dialog input').fill('南瓜')
+    await page.locator('.h5-dialog .food').click()
+    await ready()
+    await button('整个').click()
+    await ready()
+    await button('要点提示').click()
+    await page.locator('.notes .h5-a').first().click()
+    assert.match((await page.evaluate(() => window.calls)).at(-1)[1], /^https:/)
+    await button('刀法步骤').click()
+    await page.locator('.step').last().click()
+    await page.waitForTimeout(150)
+    await page.screenshot({ path: dir + '/pumpkin.png', fullPage: true })
+    await button('自由实验').click()
+    await page.locator('.lab').waitFor()
+    await page.waitForTimeout(900)
+    const slideToEnd = (i) =>
+      page
+        .locator('.lab .range input')
+        .nth(i)
+        .evaluate((e) => {
+          e.value = e.max
+          e.dispatchEvent(new Event('input', { bubbles: true }))
+        })
+    // Square cuts, so that the far end is certainly gone after the first one.
+    await slideToEnd(0)
+    for (const turn of ['90°', '120°']) {
+      await button(turn).click()
+      await page.locator('.lab .primary').click()
+      await page.waitForTimeout(900)
+    }
+    assert.match(await page.locator('.lab').innerText(), /已执行 2 刀/)
+    await button('撤销').click()
+    await page.waitForTimeout(900)
+    assert.match(await page.locator('.lab').innerText(), /已执行 1 刀/)
+    await slideToEnd(2)
+    await page.locator('.lab .alert').waitFor()
+    await page.screenshot({ path: dir + '/lab.png', fullPage: true })
+    const shared = await page.evaluate(() => window.page.onShareAppMessage({}))
+    assert.equal(shared.path, '/pages/index/index?food=pumpkinWhole&lab=1')
+    await page.goto(address + shared.path.replace(/^[^?]*/, ''))
+    await page.locator('.lab').waitFor()
+    assert.match(await page.locator('.mobile-select').innerText(), /南瓜·整个/)
+    await button('刀工课堂').click()
+    await ready()
+  }
+  const lessons = foods
+    .flatMap((f) => f.cuts.map((c) => [f, c]))
+    .filter((_, i) => i % shards === shard)
+  let slowest = ['', 0]
+  for (const [f, c] of lessons) {
+    const wait = await page.evaluate(
+      async ({ food, name }) => {
+        const frame = () => new Promise(requestAnimationFrame)
+        const read = (s) => document.querySelector(s)
+        const all = (s) => [...document.querySelectorAll(s)]
+        const until = async (test, what) => {
+          const end = performance.now() + 20000
+          while (!test()) {
+            if (performance.now() > end) throw Error(food + ' ' + name + ' ' + what)
+            await frame()
+          }
+          await frame()
+        }
+        const ready = async () => {
+          await frame()
+          await frame()
+          await until(() => !read('.loading') && read('.step.now'), 'did not load')
+        }
+        const [ingredient, form] = food.split('·')
+        const entry = all('.left .food').find(
+          (b) => b.querySelector('.h5-span').firstChild.textContent === ingredient,
+        )
+        entry.click()
+        await ready()
+        if (form) {
+          all('.forms .h5-button')
+            .find((b) => b.textContent === form)
+            .click()
+          await ready()
+          await until(() => read('.mobile-select').textContent.includes(food), 'form')
+        }
+        read('.cut-section .link').click()
+        await until(() => read('.h5-dialog .chips'), 'picker')
+        const start = performance.now()
+        all('.h5-dialog .chips .h5-button')
+          .find((b) => b.textContent === name)
+          .click()
+        await until(() => read('.h5-h1').textContent === name, 'title')
+        await ready()
+        const wait = performance.now() - start
+        all('.step').at(-1).click()
+        await until(() => all('.step').at(-1).matches('.now'), 'result')
+        if (document.documentElement.scrollWidth > innerWidth)
+          throw Error(food + ' ' + name + ' overflows')
+        return wait
+      },
+      { food: f.name, name: methods[c].name },
+    )
+    if (wait > slowest[1]) slowest = [f.id + '-' + c, Math.round(wait)]
+  }
+  assert.deepEqual(errors, [])
+  console.log(
+    engine,
+    lessons.length,
+    'lessons, slowest',
+    ...slowest,
+    await page.evaluate(() => window.stats),
+  )
+} catch (e) {
+  await page?.screenshot({ path: dir + '/failure-' + shard + '.png' }).catch(() => {})
+  throw e
+} finally {
+  await browser.close()
+  server.close()
+}
