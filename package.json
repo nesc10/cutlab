@@ -10,9 +10,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && npm run bake && vite build --base=./",
-    "build:xhs": "node scripts/engine.mjs && node xhs/build.mjs",
     "build:wechat": "node scripts/engine.mjs && node wechat/build.mjs",
-    "build:all": "npm run build && npm run build:xhs && npm run build:wechat",
+    "build:all": "npm run build && npm run build:wechat",
     "preview": "vite preview",
     "test": "node --experimental-strip-types --test tests/*.test.ts",
     "browser": "node tests/browser.mjs",
@@ -31,7 +30,6 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@types/three": "^0.188.0",
-    "binaryen": "^134.0.0",
     "playwright": "^1.66.1",
     "prettier": "^3.10.3",
     "typescript": "^7.1.2",

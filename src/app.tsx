@@ -50,7 +50,6 @@ import { useLesson } from './useLesson.ts'
 import { formatRoute, parseRoute, routeModes as modes, type RouteMode as Mode } from './url.ts'
 import {
   copyLink,
-  links,
   load,
   openingQuery,
   revealChosen,
@@ -127,7 +126,6 @@ const keyFor = (f: Food, c: string) => f.id + '-' + c
 const lessons = foods.flatMap((f) => f.cuts.map((c) => ({ f, c, key: keyFor(f, c) })))
 const speeds = [0.25, 0.5, 1, 1.5, 2]
 function Reference({ href, children }: { href: string; children: ReactNode }) {
-  if (!links) return null
   return (
     <a href={href} target="_blank" rel="noreferrer">
       {children} <ArrowUpRight />

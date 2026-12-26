@@ -1,11 +1,8 @@
-// Website implementation. The Xiaohongshu and WeChat builds replace this module with their own
-// file of the same shape, so everything that imports it stays shared.
+// Website implementation. The WeChat build replaces this module with its own file of the same
+// shape, so everything that imports it stays shared.
 import type { Lesson, Manual } from './engine.ts'
 import type { Food } from './produce.ts'
 import { unpackLesson } from './lessonFile.ts'
-
-// Outside pages may be opened from the reference links.
-export const links = true
 
 export function loadLesson(
   food: Food,

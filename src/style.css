@@ -9,9 +9,6 @@
   --line: #e7e9e4;
   --soft: #e9f3eb;
   --pad: clamp(16px, 1.55vw, 28px);
-  /* Space that the phone or the host app draws over. */
-  --above: 0px;
-  --below: env(safe-area-inset-bottom);
   accent-color: var(--green);
   background: #f6f7f3;
 }
@@ -122,10 +119,6 @@ nav,
 article > header {
   display: flex;
   align-items: center;
-}
-.app {
-  padding-top: var(--above);
-  background: linear-gradient(#fff var(--above), transparent 0);
 }
 .top {
   height: 74px;
@@ -984,7 +977,7 @@ dialog::backdrop {
 }
 article {
   padding: 22px;
-  max-height: calc(82dvh - var(--above));
+  max-height: 82dvh;
   display: flex;
   flex-direction: column;
   overflow: auto;
@@ -1027,12 +1020,6 @@ dialog .chips .empty {
 .drawer .section-title,
 .mobile-select {
   display: none;
-}
-.immersive {
-  padding-top: 0;
-}
-.immersive .scene-head {
-  margin-top: var(--above);
 }
 .immersive .top,
 .immersive aside,
@@ -1193,7 +1180,7 @@ dialog .chips .empty {
     display: flex;
     flex-direction: column;
     gap: 0;
-    padding: 0 0 calc(104px + var(--below));
+    padding: 0 0 calc(104px + env(safe-area-inset-bottom));
   }
   .left,
   .cut-section {
@@ -1259,7 +1246,7 @@ dialog .chips .empty {
     z-index: 4;
     background: white;
     box-shadow: 0 -3px 15px #24201108;
-    padding: 6px 15px calc(10px + var(--below));
+    padding: 6px 15px calc(10px + env(safe-area-inset-bottom));
   }
   .play-row {
     margin-top: 4px;
@@ -1319,7 +1306,7 @@ dialog .chips .empty {
     gap: 27px;
   }
   .immersive .scene {
-    height: calc(100dvh - 92px - var(--below));
+    height: calc(100dvh - 92px - env(safe-area-inset-bottom));
   }
   .guides {
     max-height: 280px;

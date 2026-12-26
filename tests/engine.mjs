@@ -1,15 +1,21 @@
-// The converted engine must return the same solids as the WebAssembly build, bit for bit.
+// The engine packaged for WeChat must return the same solids as the website's lessons, bit for bit.
 // Usage: node --experimental-strip-types tests/engine.mjs [shard] [shards]
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { brotliDecompressSync } from 'node:zlib'
 import Module from '../.engine/manifold.js'
-import engine from '../.engine/manifold-asm.js'
 import { buildLesson } from '../src/engine.ts'
 import { unpackLesson } from '../src/lessonFile.ts'
 import { foods } from '../src/produce.ts'
 
 const [shard = 0, shards = 1] = process.argv.slice(2).map(Number)
-const api = await Module({ instantiateWasm: (imports, done) => done({ exports: engine(imports) }) })
+const wasm = brotliDecompressSync(readFileSync('.engine/manifold.wasm.br'))
+const api = await Module({
+  instantiateWasm(imports, done) {
+    WebAssembly.instantiate(wasm, imports).then(({ instance }) => done(instance))
+    return {}
+  },
+})
 api.setup()
 const lessons = foods
   .flatMap((f) => f.cuts.map((c) => [f, c]))

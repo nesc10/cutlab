@@ -1,4 +1,4 @@
-// Website and Xiaohongshu implementation. The WeChat build replaces this module.
+// Website implementation. The WeChat build replaces this module.
 import * as T from 'three'
 
 export const rendererOptions = {

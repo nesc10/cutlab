@@ -1,6 +1,5 @@
-// Prepare the installed Manifold build for hosts that forbid runtime code generation (WeChat,
-// Xiaohongshu) and, for Xiaohongshu, WebAssembly as well. The geometry code itself is unchanged.
-import { execFileSync } from 'node:child_process'
+// Prepare the installed Manifold build for WeChat, which forbids runtime code generation. The
+// geometry code itself is unchanged.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { brotliCompressSync } from 'node:zlib'
 
@@ -38,7 +37,7 @@ swap(
     if(!retType.isVoid)return emval_returnValue(retType,destructorsRef,rv)
   };`,
 )
-// Both hosts supply the module through the instantiateWasm hook, so every other way of loading or
+// The host supplies the module through the instantiateWasm hook, so every other way of loading or
 // assembling WebAssembly is unreachable. Remove it, since package reviews scan for these calls.
 function cut(from, to, replacement = '') {
   const start = glue.indexOf(from),
@@ -61,11 +60,4 @@ if (/WebAssembly\.|fetch\(|XMLHttpRequest|import\.meta|new Function/.test(glue))
   throw Error('Manifold glue still contains a blocked call')
 writeFileSync(out + 'manifold.js', glue)
 
-const wasm = source + 'manifold.wasm'
-writeFileSync(out + 'manifold.wasm.br', brotliCompressSync(readFileSync(wasm)))
-execFileSync('node_modules/.bin/wasm2js', ['-all', '-O2', wasm, '-o', out + 'manifold-asm.js'])
-const asm = readFileSync(out + 'manifold-asm.js', 'utf8')
-const head = "import * as a from 'a';",
-  tail = asm.lastIndexOf('var retasmFunc = asmFunc(')
-if (!asm.startsWith(head) || tail < 0) throw Error('wasm2js output changed')
-writeFileSync(out + 'manifold-asm.js', asm.slice(head.length, tail) + 'export default asmFunc\n')
+writeFileSync(out + 'manifold.wasm.br', brotliCompressSync(readFileSync(source + 'manifold.wasm')))
