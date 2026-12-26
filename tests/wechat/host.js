@@ -71,7 +71,6 @@ const WXWebAssembly = {
   },
 }
 
-const storage = JSON.parse(localStorage.getItem('storage') || '{}')
 const calls = (window.calls = [])
 const windowInfo = () => ({
   windowWidth: innerWidth,
@@ -89,11 +88,6 @@ const wx = {
   getAppBaseInfo: () => ({ SDKVersion: '3.8.0' }),
   getLaunchOptionsSync: () => ({ path: 'pages/index/index', query: {} }),
   getEnterOptionsSync: () => ({ path: 'pages/index/index', query: {} }),
-  getStorageSync: (key) => storage[key] ?? '',
-  setStorageSync(key, value) {
-    storage[key] = value
-    localStorage.setItem('storage', JSON.stringify(storage))
-  },
   setClipboardData: (options) => calls.push(['clipboard', options.data]),
   nextTick: (callback) => Promise.resolve().then(callback),
   createOffscreenCanvas({ width, height }) {

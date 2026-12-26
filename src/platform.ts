@@ -27,9 +27,6 @@ export function loadLesson(
   })
 }
 
-export const load = (key: string) => localStorage.getItem(key)
-export const store = (key: string, value: string) => localStorage.setItem(key, value)
-
 export const openingQuery = () => window.location.search
 export function showQuery(query: string) {
   const { search, pathname, hash } = window.location

@@ -239,10 +239,6 @@ for (const engine of [chromium, webkit, firefox]) {
     await page.getByLabel('局部坐标').check()
     await click('恢复默认')
     await click('教学辅助')
-    await click('收藏课程')
-    await click('我的收藏')
-    assert.ok(await page.locator('.matches button').count())
-    await click('关闭')
     await page.locator('.left .food').filter({ hasText: '土豆' }).click()
     await ready()
     assert.equal(await page.locator('h1').innerText(), '滚刀块')
@@ -418,17 +414,7 @@ for (const engine of [chromium, webkit, firefox]) {
     }
     await click('半个')
     await ready()
-    await click('收藏课程')
     await ingredient('小葱')
-    for (const dialog of ['我的收藏', '最近查看']) {
-      await click(dialog)
-      await page.locator('dialog input').fill('半个南瓜 切丁')
-      await page.locator('.matches button').click()
-      await ready()
-      assert.equal(await page.locator('.forms [aria-pressed=true]').innerText(), '半个')
-      assert.equal(await page.locator('h1').innerText(), '切丁')
-      await ingredient('小葱')
-    }
     await steps.last().hover()
     await page.locator('.steps').screenshot({ path: dir + '/scallion-hover.png' })
     await steps.nth(1).click()
