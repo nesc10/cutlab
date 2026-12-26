@@ -115,6 +115,41 @@ const loadPictures = () =>
     ),
   )
 
+// Sample the existing playback loop. Holds advance the clock without drawing another frame.
+function frameMeter(container, renderer: T.WebGLRenderer) {
+  if (wx.getAccountInfoSync?.()?.miniProgram?.envVersion !== 'develop') return
+  const label = document.createElement('view')
+  label.setAttribute('class', 'dev-fps')
+  const idle = 'FPS · 已暂停'
+  label.textContent = idle
+  container.appendChild(label)
+
+  let start: number | undefined,
+    ticks = 0,
+    firstDraw = 0
+  return (now?: number) => {
+    if (now === undefined) {
+      start = undefined
+      label.textContent = idle
+      return
+    }
+    const draws = renderer.info.render.frame
+    if (start !== undefined) {
+      ticks++
+      const elapsed = now - start
+      if (elapsed >= 0 && elapsed < 500) return
+      if (elapsed > 0) {
+        const rate = (n: number) => Math.round((n * 1000) / elapsed)
+        const text = 'FPS · 播放 ' + rate(ticks) + ' · 绘制 ' + rate(draws - firstDraw)
+        if (label.textContent !== text) label.textContent = text
+      }
+    } else label.textContent = 'FPS · 采样中'
+    start = now
+    firstDraw = draws
+    ticks = 0
+  }
+}
+
 export async function createSurface(container) {
   const [{ element, id, context, canvas, ...size }] = await Promise.all([
     mount(container),
@@ -145,6 +180,7 @@ export async function createSurface(container) {
   wx.onWindowResize(checkSize)
   return {
     renderer,
+    meter: frameMeter(container, renderer),
     pointer: pointerTarget(element, () => size) as unknown as HTMLElement,
     small: true,
     size: () => ({ ...size, ratio: wx.getWindowInfo().pixelRatio }),

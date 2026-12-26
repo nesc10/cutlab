@@ -15,6 +15,7 @@ export async function createSurface(container: HTMLElement) {
   const small = matchMedia('(max-width: 800px)').matches
   return {
     renderer,
+    meter: undefined as ((now?: number) => void) | undefined,
     // Receives the pointer events for the camera controls.
     pointer: canvas as HTMLElement,
     small,

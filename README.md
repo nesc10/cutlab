@@ -29,6 +29,8 @@ npm run build:wechat
 
 [移动端渲染](src/viewer.ts)以每秒 60 帧为目标。微信画布关闭多重采样抗锯齿，播放时根据负载降低绘制分辨率，暂停观察时最高使用 2 倍像素比。静止阶段复用上一帧，页面隐藏时停止播放循环。[浏览器模拟](tests/wechat/host.js)的回调频率不能代表手机实际显示帧率。请用微信预览在目标手机上连续循环播放，检查帧时间、功耗、温升和后台恢复。
 
+微信开发版的[帧率显示](wechat/src/surface.ts)每 0.5 秒更新一次。“播放”统计每秒推进时间线的次数，“绘制”统计每秒提交的三维画面数，静止时后者会降低。两项均不代表屏幕实际刷新率。暂停或切入后台时停止采样，体验版和正式版隐藏该显示。
+
 微信接口参考 [Canvas](https://developers.weixin.qq.com/miniprogram/dev/framework/ability/canvas.html)、[分包异步化](https://developers.weixin.qq.com/miniprogram/dev/framework/subpackages/async.html)、[压缩文件读取](https://developers.weixin.qq.com/miniprogram/dev/api/file/FileSystemManager.readCompressedFile.html)和 [WXWebAssembly](https://developers.weixin.qq.com/miniprogram/dev/framework/performance/wasm.html)。
 
 ## 许可

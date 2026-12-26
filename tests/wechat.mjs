@@ -114,7 +114,15 @@ async function run() {
   if (shard === 0) {
     assert.deepEqual(await page.evaluate(() => calls.filter(([type]) => type === 'package')), [])
     assert.equal(await page.locator('.left .food').count(), 0)
+    const meter = page.locator('.dev-fps')
+    assert.equal(await meter.count(), 0, 'no FPS label in release')
     await page.screenshot({ path: dir + '/home.png' })
+    await page.goto(address + '?testVersion=trial')
+    await ready()
+    assert.equal(await meter.count(), 0, 'no FPS label in trial')
+    await page.goto(address + '?testVersion=develop')
+    await ready()
+    assert.equal(await meter.innerText(), 'FPS · 已暂停')
     const underline = await page
       .locator('.tabs .active')
       .evaluate((e) => getComputedStyle(e, ':after').height)
@@ -134,16 +142,24 @@ async function run() {
     assert.ok(!before.equals(await scene()), 'drag rotates the scene')
     const progress = page.locator('.track .range input')
     await move.nth(2).click()
-    await page.waitForTimeout(900)
+    await page.waitForFunction(() =>
+      /播放 [1-9]\d* · 绘制 [1-9]\d*/.test(document.querySelector('.dev-fps')?.textContent),
+    )
+    await page.screenshot({ path: dir + '/fps.png' })
     await page.evaluate(() => window.page.onHide())
     await page.waitForTimeout(150)
+    assert.equal(await meter.innerText(), 'FPS · 已暂停')
     const paused = await page.evaluate(() => window.stats.frames)
     assert.ok(paused > 0, 'playback uses canvas frames')
     await page.waitForTimeout(300)
     assert.equal(await page.evaluate(() => window.stats.frames), paused, 'background stops frames')
     await page.evaluate(() => window.page.onShow())
     await page.waitForFunction((n) => window.stats.frames > n, paused)
+    await page.waitForFunction(() =>
+      document.querySelector('.dev-fps')?.textContent.includes('播放'),
+    )
     await move.nth(2).click()
+    await page.getByText('FPS · 已暂停').waitFor()
     assert.ok(+(await progress.inputValue()) > 2.8, 'playback advances')
     await page.locator('.speed .h5-select').evaluate((e) => e.choose(4))
     await page.waitForTimeout(100)
