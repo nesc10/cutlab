@@ -4,6 +4,20 @@ import Module from '../.engine/manifold.js'
 import engine from '../.engine/manifold-asm.js'
 import { cutLocally } from '../src/local.ts'
 
+// The status bar, the menu buttons and the home bar are drawn over the page.
+const host = (globalThis as any).xhs?.miniTool
+async function fit() {
+  const { safeArea, menuButtons, windowHeight } = await host.getWindowInfo({})
+  const { style } = document.documentElement
+  const covered = Math.max(safeArea.top, menuButtons?.capsule?.bottom ?? 0)
+  style.setProperty('--above', covered + 6 + 'px')
+  style.setProperty('--below', windowHeight - safeArea.bottom + 'px')
+}
+if (host?.getWindowInfo) {
+  fit()
+  host.onWindowResize?.(fit)
+}
+
 export const links = false
 export const copyLink = undefined
 export const openingQuery = () => ''

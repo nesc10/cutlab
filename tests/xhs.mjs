@@ -58,6 +58,17 @@ try {
     window.open = window.prompt = () => {
       throw Error('blocked window call')
     }
+    // Values reported by the official simulator (0.2.0) for a full-screen tool.
+    window.xhs = {
+      miniTool: {
+        getWindowInfo: async () => ({
+          windowHeight: innerHeight,
+          safeArea: { top: 44, bottom: innerHeight - 21 },
+          menuButtons: { capsule: { left: innerWidth - 101, top: 52, bottom: 85 } },
+        }),
+        onWindowResize() {},
+      },
+    }
   })
   const page = await context.newPage()
   page.setDefaultTimeout(20000)
@@ -72,12 +83,39 @@ try {
     await page.waitForTimeout(80)
   }
   const click = (name) => page.getByRole('button', { name, exact: true }).click()
+  // Nothing to tap may sit under the status bar, the menu buttons or the home bar.
+  const uncovered = async (what) =>
+    assert.deepEqual(
+      await page.evaluate(() =>
+        [...document.querySelectorAll('button, input, select')]
+          .map((e) => [e, e.getBoundingClientRect()])
+          .filter(([e, r]) => r.width && e.checkVisibility() && r.bottom > 0 && r.top < innerHeight)
+          .filter(
+            ([e, r]) =>
+              r.top < 44 ||
+              (r.top < 85 && r.right > innerWidth - 101) ||
+              (e.closest('.player') && r.bottom > innerHeight - 21),
+          )
+          .map(([e]) => e.getAttribute('aria-label') || e.textContent),
+      ),
+      [],
+      what,
+    )
   await ready()
   assert.equal(await page.locator('canvas').count(), 1)
   assert.equal(await page.locator('a').count(), 0)
   assert.equal(await page.getByRole('button', { name: '复制课程链接' }).count(), 0)
   if (shard === 0) {
     await page.screenshot({ path: dir + '/home.png' })
+    await uncovered('lesson')
+    await page.locator('.scene-actions button').last().click()
+    await page.waitForTimeout(300)
+    await uncovered('full view')
+    await page.screenshot({ path: dir + '/immersive.png' })
+    await page.locator('.scene-actions button').last().click()
+    await page.locator('.mobile-select button').first().click()
+    await uncovered('picker')
+    await page.locator('dialog header button').click()
     await click('下一刀')
     await page.screenshot({ path: dir + '/stroke.png' })
     const before = await page.locator('.scene').screenshot()
@@ -113,10 +151,10 @@ try {
       await click('执行切割')
       await ready()
     }
-    assert.match(await page.locator('.lab').innerText(), /已执行 2 刀/)
+    await page.getByText('已执行 2 刀').waitFor()
     await click('撤销')
     await ready()
-    assert.match(await page.locator('.lab').innerText(), /已执行 1 刀/)
+    await page.getByText('已执行 1 刀').waitFor()
     await page.screenshot({ path: dir + '/lab.png' })
     await click('刀工课堂')
     await ready()
