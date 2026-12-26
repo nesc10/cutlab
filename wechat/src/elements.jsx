@@ -24,7 +24,7 @@ function Field({ type, className = '', disabled, value, checked, onChange, ...pr
     return (
       <Slider
         className="h5-input range"
-        activeColor="#216b4e"
+        activeColor={THEME_GREEN}
         backgroundColor="#e3e7e1"
         blockSize={16}
         disabled={disabled}
