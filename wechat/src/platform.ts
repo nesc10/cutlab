@@ -3,7 +3,7 @@ import { createElement, Fragment, useState, type ReactNode } from 'react'
 import Taro from '@tarojs/taro'
 import { Ad } from '@tarojs/components'
 import type { ManifoldToplevel } from 'manifold-3d'
-import Module from '../../.engine/manifold.js'
+import type ManifoldModule from 'manifold-3d'
 import { buildLesson, type Lesson, type Manual } from '../../src/engine.ts'
 import { foods, type Food } from '../../src/produce.ts'
 import { unpack } from '../../src/lessonPack.ts'
@@ -16,7 +16,7 @@ declare const __non_webpack_require__: any
 // Sharing goes through the WeChat menu.
 export const copyLink = undefined
 
-const start = () =>
+const start = (Module: typeof ManifoldModule) =>
   new Promise<ManifoldToplevel>((resolve, reject) => {
     Module({
       instantiateWasm(imports, done) {
@@ -60,36 +60,41 @@ export async function loadLesson(
   signal: AbortSignal,
   report: (done: number) => void,
 ): Promise<Lesson> {
-  // The progress has to reach the page before this thread is occupied.
-  async function reached(done: number) {
-    report(done)
-    await new Promise((shown) => setTimeout(shown, 40))
+  function check() {
     if (signal.aborted) throw Error('aborted')
   }
   if (!manual) {
-    if (opened?.food !== food) {
-      const root = 'foods/' + food.id
-      const ready = download(root)
-      // The opening lesson is already here. Its food's other lessons follow in the background.
-      const opening = food === foods[0] && cut === food.cuts[0]
-      if (opening) ready.catch(() => {})
-      else await ready
-      await reached(0.6)
-      const file = await readFile(opening ? '/opening.br' : '/' + root + '/lessons.br')
-      await reached(0.8)
-      const lesson = unpack(file)
-      if (opening) return lesson(cut)
-      opened = { food, lesson }
+    const opening = food === foods[0] && cut === food.cuts[0]
+    if (!opening && opened?.food === food) return opened.lesson(cut)
+    const root = 'foods/' + food.id
+    if (!opening) {
+      await download(root)
+      check()
+      report(0.6)
     }
-    return opened.lesson(cut)
+    const file = await readFile(opening ? '/opening.br' : '/' + root + '/lessons.br')
+    check()
+    report(0.8)
+    const lesson = unpack(file)
+    const result = lesson(cut)
+    if (!opening) opened = { food, lesson }
+    return result
   }
-  await download('engine')
-  await reached(0.4)
-  const api = await (engine ??= start()).catch(() => {
-    engine = undefined
-    throw Error('当前设备无法启动几何计算。')
-  })
-  await reached(0.6)
+  if (!engine) {
+    const Module = await download('engine')
+    check()
+    report(0.4)
+    engine ??= start(Module as typeof ManifoldModule).catch(() => {
+      engine = undefined
+      throw Error('当前设备无法启动几何计算。')
+    })
+  }
+  const api = await engine
+  check()
+  report(0.6)
+  // Let the loading indicator reach the view before synchronous cutting.
+  await new Promise((done) => Taro.nextTick(done as () => void))
+  check()
   try {
     return buildLesson(api, food, cut, manual)
   } catch (error) {

@@ -17,6 +17,7 @@ import { availableParallelism } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { brotliCompress } from 'node:zlib'
+import { build } from 'vite'
 import { unpackLesson } from '../src/lessonFile.ts'
 import { pack } from '../src/lessonPack.ts'
 import { foods } from '../src/produce.ts'
@@ -86,7 +87,7 @@ execFileSync(here('node_modules/.bin/taro'), ['build', '--type', 'weapp'], {
 const packages = ['engine', ...foods.map((f) => 'foods/' + f.id)]
 for (const root of packages) {
   mkdirSync(out + '/' + root, { recursive: true })
-  writeFileSync(out + '/' + root + '/ready.js', '')
+  if (root !== 'engine') writeFileSync(out + '/' + root + '/ready.js', '')
   // The developer tools do not find a package without a page, so each has one that leads back.
   writeFileSync(
     out + '/' + root + '/index.js',
@@ -96,6 +97,19 @@ for (const root of packages) {
   writeFileSync(out + '/' + root + '/index.json', '{}\n')
 }
 copyFileSync(here('../.engine/manifold.wasm.br'), out + '/engine/manifold.wasm.br')
+// Keep the JS bindings with the WASM. Standard lessons need neither file.
+await build({
+  configFile: false,
+  publicDir: false,
+  logLevel: 'error',
+  build: {
+    lib: { entry: here('../.engine/manifold.js'), formats: ['cjs'], fileName: () => 'ready.cjs' },
+    outDir: here('../.engine'),
+    emptyOutDir: false,
+    target: 'es2018',
+  },
+})
+copyFileSync(here('../.engine/ready.cjs'), out + '/engine/ready.js')
 const compress = promisify(brotliCompress)
 await Promise.all(
   foods.map(async (f) => {
@@ -106,11 +120,12 @@ await Promise.all(
         file.buffer.slice(file.byteOffset, file.byteOffset + file.length),
       )
     }
-    writeFileSync(out + '/foods/' + f.id + '/lessons.br', await compress(pack(lessons)))
     if (f === foods[0]) {
       const [cut] = f.cuts
       writeFileSync(out + '/opening.br', await compress(pack({ [cut]: lessons[cut] })))
+      delete lessons[cut]
     }
+    writeFileSync(out + '/foods/' + f.id + '/lessons.br', await compress(pack(lessons)))
   }),
 )
 // The developer tools only follow literal paths.

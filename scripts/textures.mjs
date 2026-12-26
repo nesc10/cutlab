@@ -30,7 +30,7 @@ try {
         const g = canvas.getContext('2d')
         g.imageSmoothingQuality = 'high'
         g.drawImage(image, 0, 0, canvas.width, canvas.height)
-        return [name, canvas.toDataURL('image/jpeg', 0.85).split(',')[1]]
+        return [name, canvas.toDataURL('image/jpeg', 0.62).split(',')[1]]
       }),
     )
   })
