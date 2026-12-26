@@ -22,7 +22,14 @@ function dispose(root: T.Object3D) {
     m.dispose()
   }
 }
+// Most pieces lie still from one frame to the next, so their last result is kept.
+const measured = new WeakMap<Piece, { rotation: number; box: ReturnType<typeof measure> }>()
 function bounds(p: Piece, rotation: number) {
+  let last = measured.get(p)
+  if (last?.rotation !== rotation) measured.set(p, (last = { rotation, box: measure(p, rotation) }))
+  return last.box
+}
+function measure(p: Piece, rotation: number) {
   const c = Math.cos(rotation),
     s = Math.sin(rotation),
     v = p.vertices
