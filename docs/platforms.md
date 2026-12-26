@@ -31,7 +31,7 @@
 | 命令                                               | 范围                                              |
 | -------------------------------------------------- | ------------------------------------------------- |
 | `npm test`                                         | 几何与时间线                                      |
-| `npm run browser`                                  | 网页版流程，需先运行 `npm run dev`            |
+| `npm run browser`                                  | 网页版流程，需先运行 `npm run dev`                |
 | `node --experimental-strip-types tests/engine.mjs` | 小红书引擎与网页课程逐位比较，271 课              |
 | `node --experimental-strip-types tests/xhs.mjs`    | 小红书产物的流程和 271 课，屏蔽容器禁用的接口     |
 | `node --experimental-strip-types tests/wechat.mjs` | 微信产物的流程和 271 课，在浏览器里模拟小程序环境 |
