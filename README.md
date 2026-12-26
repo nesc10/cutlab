@@ -25,6 +25,15 @@ npm ci
 npm run dev
 ```
 
+## 网页、小红书与微信
+
+三个版本共用 `src/` 里的同一份源码，改一处后用一条命令全部重新构建。差异、限制和检查范围见[三端说明](docs/platforms.md)。
+
+```sh
+npm ci --prefix wechat
+npm run build:all
+```
+
 ## 许可
 
 [AGPL-3.0](LICENSE)
