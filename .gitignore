@@ -1,13 +1,11 @@
 node_modules/
 dist/
-dist-xhs/
 dist-wechat/
 .engine/
 .DS_Store
 .tmp/
 public/lessons/
 evidence/*.png
-evidence/xhs-*/
 evidence/wechat-*/
 evidence/*.mp4
 evidence/gallery-*.jpg
