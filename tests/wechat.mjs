@@ -37,11 +37,11 @@ const server = createServer((req, res) => {
   try {
     if (path === '/') res.end(readFileSync(at('tests/wechat/index.html')))
     else if (path === '/package.js') res.end(scripts.join('\n') + '\nstart()')
-    else if (path === '/engine/style.js')
+    else if (path === '/compiled/style.js')
       // wcsc leaves a placeholder for the developer tools to fill in.
       res.end(readFileSync(at('.engine/wechat/style.js'), 'utf8').replace('\n%s\n', '\n'))
-    else if (path.startsWith('/engine/'))
-      res.end(readFileSync(at('.engine/wechat/' + path.slice(8))))
+    else if (path.startsWith('/compiled/'))
+      res.end(readFileSync(at('.engine/wechat/' + path.slice(10))))
     else if (path.startsWith('/host.')) res.end(readFileSync(at('tests/wechat' + path)))
     else res.end(readFileSync(built + path))
   } catch {
@@ -82,6 +82,12 @@ try {
       .catch((e) => {
         throw Error(errors.join('\n') || e.message)
       })
+    await page.waitForTimeout(80)
+  }
+  // Starting the cutting engine and cutting take a while, so the progress bar is awaited.
+  const settled = async () => {
+    await page.waitForTimeout(100)
+    await page.locator('.loading').waitFor({ state: 'detached' })
     await page.waitForTimeout(80)
   }
   const button = (name) =>
@@ -169,7 +175,7 @@ try {
     await page.screenshot({ path: dir + '/pumpkin.png', fullPage: true })
     await button('自由实验').click()
     await page.locator('.lab').waitFor()
-    await page.waitForTimeout(900)
+    await settled()
     const slideToEnd = (i) =>
       page
         .locator('.lab .range input')
@@ -183,11 +189,11 @@ try {
     for (const turn of ['90°', '120°']) {
       await button(turn).click()
       await page.locator('.lab .primary').click()
-      await page.waitForTimeout(900)
+      await settled()
     }
     assert.match(await page.locator('.lab').innerText(), /已执行 2 刀/)
     await button('撤销').click()
-    await page.waitForTimeout(900)
+    await settled()
     assert.match(await page.locator('.lab').innerText(), /已执行 1 刀/)
     await slideToEnd(2)
     await page.locator('.lab .alert').waitFor()

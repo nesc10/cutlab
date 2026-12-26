@@ -20,18 +20,22 @@ export function add(
 }
 const surface = (color: string, roughness = 0.6) => new T.MeshStandardMaterial({ color, roughness })
 function texture(
+  name: string,
   w: number,
   h: number,
   draw: (g: CanvasRenderingContext2D, rand: () => number) => void,
 ) {
   let seed = 52
-  const map = paint(w, h, (g) => draw(g, () => (seed = Math.imul(seed, 16807) >>> 0) / 4294967296))
+  const map = paint(name, w, h, (g) =>
+    draw(g, () => (seed = Math.imul(seed, 16807) >>> 0) / 4294967296),
+  )
+  map.name = name
   map.colorSpace = T.SRGBColorSpace
   map.anisotropy = 8
   return map
 }
 export function softShadow() {
-  const map = texture(128, 128, (g) => {
+  const map = texture('spot', 128, 128, (g) => {
     const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64)
     grad.addColorStop(0, 'rgba(49,24,4,.74)')
     grad.addColorStop(0.55, 'rgba(52,22,1,.36)')
@@ -43,7 +47,7 @@ export function softShadow() {
 }
 export function board() {
   const group = new T.Group()
-  const map = texture(2048, 1360, (g, r) => {
+  const map = texture('board', 2048, 1360, (g, r) => {
     g.fillStyle = '#e5be8c'
     g.fillRect(0, 0, 2048, 1360)
     for (let j = 0; j < 10; j++) {
@@ -126,7 +130,7 @@ export function board() {
     0,
     -14.5,
   ).rotation.x = -Math.PI / 2
-  const shadow = texture(512, 384, (g) => {
+  const shadow = texture('shadow', 512, 384, (g) => {
     g.shadowBlur = 22
     g.shadowColor = 'rgba(54,36,12,.48)'
     g.fillStyle = '#886136'
@@ -149,7 +153,7 @@ export function board() {
 
 export function cleaver() {
   const group = new T.Group()
-  const metal = texture(768, 384, (g, r) => {
+  const metal = texture('blade', 768, 384, (g, r) => {
     const grad = g.createLinearGradient(0, 0, 730, 270)
     ;['#90999d', '#c1c8ca', '#f7f8f7', '#b3bec1', '#e2e6e4', '#99a2a7'].forEach((c, i) =>
       grad.addColorStop(i / 5, c),
@@ -197,7 +201,7 @@ export function cleaver() {
     -1.25,
   )
   add(group, new RoundedBoxGeometry(24, 20, 17, 4, 4), silver, 95, 55)
-  const wood = texture(512, 128, (ctx, r) => {
+  const wood = texture('handle', 512, 128, (ctx, r) => {
     ctx.fillStyle = '#473329'
     ctx.fillRect(0, 0, 512, 128)
     for (let j = 0; j < 500; j++) {

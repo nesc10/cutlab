@@ -13,8 +13,9 @@
   },
   "packOptions": {
     "include": [
-      { "type": "suffix", "value": ".wasm.br" },
-      { "type": "folder", "value": "produce" }
+      { "type": "suffix", "value": ".br" },
+      { "type": "folder", "value": "produce" },
+      { "type": "folder", "value": "textures" }
     ],
     "ignore": []
   }

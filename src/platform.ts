@@ -9,14 +9,18 @@ export function loadLesson(
   cut: string,
   manual: Manual[] | undefined,
   signal: AbortSignal,
+  report: (done: number) => void,
 ): Promise<Lesson> {
   const key = food.id + '-' + cut
   if (!manual && 'DecompressionStream' in globalThis)
     return fetch(import.meta.env.BASE_URL + 'lessons/' + key + '.bin', { signal })
       .then((r) => r.arrayBuffer())
-      .then(unpackLesson)
+      .then((file) => {
+        report(0.7)
+        return unpackLesson(file)
+      })
       .catch(() => {
-        throw Error('课程加载失败，请刷新页面重试。')
+        throw Error('课程加载失败，请检查网络后重试。')
       })
   return new Promise((resolve, reject) => {
     const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
@@ -37,6 +41,9 @@ export const copyLink: (() => Promise<void>) | undefined = async () =>
   navigator.clipboard.writeText(window.location.href)
 
 export const thumbnail = (id: string) => import.meta.env.BASE_URL + 'produce/' + id + '.webp'
+
+// The website carries no advertising.
+export const Banner = () => null
 
 export function revealChosen(list: HTMLElement | null, block: ScrollLogicalPosition) {
   list?.querySelector('.food.chosen')?.scrollIntoView({ block })

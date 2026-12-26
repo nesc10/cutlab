@@ -86,8 +86,39 @@ function pointerTarget(element, size: () => { w: number; h: number }) {
   return target
 }
 
+// Painting these stroke by stroke takes too long on a phone, so scripts/textures.mjs did it
+// beforehand. A 2D canvas may not exceed 1365 px here. A picture that fails to load is painted.
+const canvas2d = (w: number, h: number) => {
+  const scale = Math.min(1, 1365 / Math.max(w, h))
+  return wx.createOffscreenCanvas({
+    type: '2d',
+    width: Math.floor(w * scale),
+    height: Math.floor(h * scale),
+  })
+}
+const pictures: Record<string, { canvas; image }> = {}
+const loadPictures = () =>
+  Promise.all(
+    Object.entries({ board: [2048, 1360], blade: [768, 384], handle: [512, 128] }).map(
+      ([name, [w, h]]) =>
+        new Promise<void>((done) => {
+          const canvas = canvas2d(w, h),
+            image = canvas.createImage()
+          image.onload = () => {
+            pictures[name] = { canvas, image }
+            done()
+          }
+          image.onerror = () => done()
+          image.src = '/textures/' + name + '.jpg'
+        }),
+    ),
+  )
+
 export async function createSurface(container) {
-  const { element, id, context, canvas, ...size } = await mount(container)
+  const [{ element, id, context, canvas, ...size }] = await Promise.all([
+    mount(container),
+    loadPictures(),
+  ])
   canvas.style ??= {}
   canvas.addEventListener ??= () => {}
   canvas.removeEventListener ??= () => {}
@@ -152,12 +183,17 @@ export async function createSurface(container) {
   }
 }
 
-// A 2D canvas may not exceed 1365 px here. Pixels are passed on as data, which every client accepts.
-export function paint(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void) {
-  const scale = Math.min(1, 1365 / Math.max(w, h))
-  const width = Math.floor(w * scale),
-    height = Math.floor(h * scale)
-  const g = wx.createOffscreenCanvas({ type: '2d', width, height }).getContext('2d')
+// Pixels are passed on as data, which every client accepts.
+export function paint(
+  name: string,
+  w: number,
+  h: number,
+  draw: (g: CanvasRenderingContext2D) => void,
+) {
+  const picture = pictures[name]
+  const canvas = picture?.canvas ?? canvas2d(w, h)
+  const { width, height } = canvas
+  const g = canvas.getContext('2d')
   g.roundRect ??= (x, y, rw, rh, r) => {
     g.moveTo(x + r, y)
     g.arcTo(x + rw, y, x + rw, y + rh, r)
@@ -166,8 +202,11 @@ export function paint(w: number, h: number, draw: (g: CanvasRenderingContext2D) 
     g.arcTo(x, y, x + rw, y, r)
     g.closePath()
   }
-  g.scale(width / w, height / h)
-  draw(g)
+  if (picture) g.drawImage(picture.image, 0, 0, width, height)
+  else {
+    g.scale(width / w, height / h)
+    draw(g)
+  }
   const { data } = g.getImageData(0, 0, width, height)
   // Texture rows run from the bottom up.
   const flipped = new Uint8Array(data.length),

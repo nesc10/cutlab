@@ -62,7 +62,7 @@ function Select({ value, onChange, children }) {
       value={index}
       onChange={(e) => report(onChange, options[e.detail.value].value)}
     >
-      <View className="select-value">{options[index]?.label}</View>
+      <View>{options[index]?.label}</View>
     </Picker>
   )
 }

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import {
   chmodSync,
+  copyFileSync,
   mkdirSync,
   readFileSync,
   readdirSync,
@@ -11,8 +12,15 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { createRequire } from 'node:module'
+import { availableParallelism } from 'node:os'
 import { fileURLToPath } from 'node:url'
+import { promisify } from 'node:util'
+import { brotliCompress } from 'node:zlib'
+import { unpackLesson } from '../src/lessonFile.ts'
+import { pack } from '../src/lessonPack.ts'
+import { foods } from '../src/produce.ts'
 
+process.env.UV_THREADPOOL_SIZE = String(availableParallelism())
 const here = (path) => fileURLToPath(new URL(path, import.meta.url))
 const require = createRequire(here('package.json'))
 const postcss = require('postcss'),
@@ -50,6 +58,7 @@ sheet.walkAtRules('media', (rule) => {
   if (/hover|prefers-reduced-motion/.test(rule.params)) rule.remove()
 })
 sheet.walkRules((rule) => {
+  if (rule.parent.name === 'keyframes') return
   // Pointer hover, keyboard focus and browser slider parts have no counterpart on a phone.
   const kept = rule.selectors.filter(
     (s) => s !== '*' && !/:hover|:focus|::(-|placeholder)|:active$/.test(s),
@@ -70,6 +79,49 @@ execFileSync(here('node_modules/.bin/taro'), ['build', '--type', 'weapp'], {
   stdio: ['ignore', 'pipe', 'inherit'],
   env: { ...process.env, NODE_ENV: 'production' },
 })
+
+// Every food has a package of its own, downloaded when it is first chosen. The opening lesson is in
+// the main package, so the first scene needs no download.
+const packages = ['engine', ...foods.map((f) => 'foods/' + f.id)]
+const opening = foods[0].id + '-' + foods[0].cuts[0]
+for (const root of packages) {
+  mkdirSync(out + '/' + root, { recursive: true })
+  writeFileSync(out + '/' + root + '/ready.js', '')
+  // The developer tools do not find a package without a page, so each has one that leads back.
+  writeFileSync(
+    out + '/' + root + '/index.js',
+    "Page({ onLoad: function () { wx.reLaunch({ url: '/pages/index/index' }) } })\n",
+  )
+  writeFileSync(out + '/' + root + '/index.wxml', '<view></view>\n')
+  writeFileSync(out + '/' + root + '/index.json', '{}\n')
+}
+copyFileSync(here('../.engine/manifold.wasm.br'), out + '/engine/manifold.wasm.br')
+const compress = promisify(brotliCompress)
+await Promise.all(
+  foods.flatMap((f) =>
+    f.cuts.map(async (cut) => {
+      const file = readFileSync(here('../public/lessons/' + f.id + '-' + cut + '.bin'))
+      const lesson = await unpackLesson(
+        file.buffer.slice(file.byteOffset, file.byteOffset + file.length),
+      )
+      const name = f.id + '-' + cut
+      const folder = name === opening ? '/' : '/foods/' + f.id + '/'
+      writeFileSync(out + folder + name + '.br', await compress(pack(lesson)))
+    }),
+  ),
+)
+// The developer tools only follow literal paths.
+writeFileSync(
+  out + '/packages.js',
+  'module.exports = {\n' +
+    packages
+      .map((root) => `  '${root}': function () { return require.async('./${root}/ready.js') },\n`)
+      .join('') +
+    '}\n',
+)
+const app = JSON.parse(readFileSync(out + '/app.json', 'utf8'))
+app.subPackages = packages.map((root) => ({ root, pages: ['index'] }))
+writeFileSync(out + '/app.json', JSON.stringify(app))
 
 const files = readdirSync(out, { recursive: true, withFileTypes: true })
   .filter((f) => f.isFile())
@@ -92,6 +144,22 @@ const templates = files.filter((f) => /\.(wxml|wxs)$/.test(f)).map((f) => f.slic
 mkdirSync(here('../.engine/wechat'), { recursive: true })
 writeFileSync(here('../.engine/wechat/view.js'), compile('wcc', ['-d', ...templates]))
 writeFileSync(here('../.engine/wechat/style.js'), compile('wcsc', ['-js', 'app.wxss']))
-const total = files.reduce((n, f) => n + statSync(f).size, 0)
-console.log('WeChat:', files.length, 'files,', total, 'bytes')
-assert.ok(total <= 2 * 1024 ** 2, 'The main package may not exceed 2 MB')
+const sizes = { main: 0 }
+for (const file of files) {
+  const root = packages.find((root) => file.startsWith(out + '/' + root + '/')) ?? 'main'
+  sizes[root] = (sizes[root] ?? 0) + statSync(file).size
+}
+const total = Object.values(sizes).reduce((a, b) => a + b)
+const [largest] = Object.entries(sizes).sort((a, b) => b[1] - a[1])
+console.log(
+  'WeChat:',
+  files.length,
+  'files,',
+  total,
+  'bytes, main',
+  sizes.main,
+  'largest',
+  ...largest,
+)
+assert.ok(largest[1] <= 2 * 1024 ** 2, 'A package may not exceed 2 MB')
+assert.ok(total <= 30 * 1024 ** 2, 'All packages may not exceed 30 MB')

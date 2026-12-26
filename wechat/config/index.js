@@ -20,14 +20,18 @@ module.exports = {
   sourceRoot: 'src',
   outputRoot: '../dist-wechat',
   framework: 'react',
-  defineConstants: { THEME_GREEN: JSON.stringify(green) },
+  defineConstants: {
+    THEME_GREEN: JSON.stringify(green),
+    // The banner's ad unit id from the WeChat console. The banner is left out while this is empty.
+    BANNER_UNIT: JSON.stringify(process.env.BANNER_UNIT ?? ''),
+  },
   compiler: { type: 'webpack5', prebundle: { enable: false } },
   cache: { enable: false },
   logger: { quiet: false, stats: false },
   copy: {
     patterns: [
       { from: '../public/produce', to: '../dist-wechat/produce' },
-      { from: '../.engine/manifold.wasm.br', to: '../dist-wechat/manifold.wasm.br' },
+      { from: 'textures', to: '../dist-wechat/textures' },
       { from: '../public/THIRD_PARTY_LICENSES.txt', to: '../dist-wechat/licenses.txt' },
     ],
   },
