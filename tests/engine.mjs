@@ -1,0 +1,39 @@
+// The converted engine must return the same solids as the WebAssembly build, bit for bit.
+// Usage: node --experimental-strip-types tests/engine.mjs [shard] [shards]
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import Module from '../.engine/manifold.js'
+import engine from '../.engine/manifold-asm.js'
+import { buildLesson } from '../src/engine.ts'
+import { unpackLesson } from '../src/lessonFile.ts'
+import { foods } from '../src/produce.ts'
+
+const [shard = 0, shards = 1] = process.argv.slice(2).map(Number)
+const api = await Module({ instantiateWasm: (imports, done) => done({ exports: engine(imports) }) })
+api.setup()
+const lessons = foods
+  .flatMap((f) => f.cuts.map((c) => [f, c]))
+  .filter((_, i) => i % shards === shard)
+let slowest = 0
+for (const [food, cut] of lessons) {
+  const start = performance.now()
+  const actual = buildLesson(api, food, cut)
+  slowest = Math.max(slowest, performance.now() - start)
+  const file = readFileSync('public/lessons/' + food.id + '-' + cut + '.bin')
+  const expected = await unpackLesson(
+    file.buffer.slice(file.byteOffset, file.byteOffset + file.length),
+  )
+  // The lesson file stores JSON, which drops undefined fields.
+  const plain = ({ pieces, ...lesson }) =>
+    JSON.parse(JSON.stringify([lesson, pieces.map(({ vertices, indices, ...meta }) => meta)]))
+  assert.deepEqual(plain(actual), plain(expected), food.id + ' ' + cut)
+  actual.pieces.forEach((p, i) => {
+    assert.ok(
+      Buffer.from(p.vertices.buffer).equals(
+        new Uint8Array(expected.pieces[i].vertices.slice().buffer),
+      ),
+    )
+    assert.deepEqual(p.indices, expected.pieces[i].indices)
+  })
+}
+console.log(lessons.length, 'lessons identical, slowest', Math.round(slowest), 'ms')
