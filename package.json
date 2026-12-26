@@ -11,6 +11,8 @@
     "dev": "vite",
     "build": "tsc --noEmit && npm run bake && vite build --base=./",
     "build:xhs": "node scripts/engine.mjs && node xhs/build.mjs",
+    "build:wechat": "node scripts/engine.mjs && node wechat/build.mjs",
+    "build:all": "npm run build && npm run build:xhs && npm run build:wechat",
     "preview": "vite preview",
     "test": "node --experimental-strip-types --test tests/*.test.ts",
     "browser": "node tests/browser.mjs",
