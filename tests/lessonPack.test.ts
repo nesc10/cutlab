@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { pack, unpack } from '../src/lessonPack.ts'
 import type { Lesson, Piece } from '../src/engine.ts'
+import { solid } from './solid.ts'
 
 // Two pieces that share a face, with values that only survive bit for bit.
 const vertices = [0.1, -0, 1e-30, 1, 2, 3, -4.25, 5, 6, 7, 1 / 3, 9, 100.1, 0, -7]
@@ -25,20 +26,25 @@ const lesson = {
   waste: [],
 } as unknown as Lesson
 
-const corners = ({ vertices, indices }: Piece) => {
-  const bits = new Uint32Array(vertices.buffer, vertices.byteOffset, vertices.length)
-  return [...indices].flatMap((i) => [...bits.slice(i * 3, i * 3 + 3)])
-}
-
-test('a packed lesson keeps every triangle bit for bit', () => {
-  const result = unpack(pack(lesson).buffer as ArrayBuffer)
+test('packed lessons keep every triangle bit for bit', () => {
+  const other = { ...lesson, pieces: [lesson.pieces[1]], duration: 1 }
+  const open = unpack(pack({ dice: lesson, slice: other }).buffer as ArrayBuffer)
   const plain = ({ pieces, ...rest }: Lesson) => [
     rest,
     pieces.map(({ vertices, indices, ...meta }) => meta),
   ]
-  assert.deepEqual(plain(result), plain(lesson))
-  lesson.pieces.forEach((p, i) => {
-    assert.equal(result.pieces[i].vertices.length, p.vertices.length)
-    assert.deepEqual(corners(result.pieces[i]), corners(p))
-  })
+  for (const [name, expected] of [
+    ['slice', other],
+    ['dice', lesson],
+    ['slice', other],
+  ] as const) {
+    const result = open(name)
+    assert.deepEqual(plain(result), plain(expected))
+    expected.pieces.forEach((p, i) => {
+      const ids = new Map<string, number>()
+      assert.equal(result.pieces[i].vertices.length, p.vertices.length)
+      assert.deepEqual(solid(result.pieces[i], ids), solid(p, ids))
+      assert.equal(ids.size, p.vertices.length / 3)
+    })
+  }
 })

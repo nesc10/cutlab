@@ -1,7 +1,7 @@
 // WeChat implementation of src/platform.ts.
-import { createElement } from 'react'
+import { createElement, Fragment, useState, type ReactNode } from 'react'
 import Taro from '@tarojs/taro'
-import { Ad, View } from '@tarojs/components'
+import { Ad } from '@tarojs/components'
 import type { ManifoldToplevel } from 'manifold-3d'
 import Module from '../../.engine/manifold.js'
 import { buildLesson, type Lesson, type Manual } from '../../src/engine.ts'
@@ -50,7 +50,8 @@ const readFile = (filePath: string) =>
   )
 
 // Standard lessons were cut beforehand and come with the packages. Only free practice cuts here.
-const opening = foods[0].id + '-' + foods[0].cuts[0]
+// The food opened last stays unpacked, so its other lessons follow at once.
+let opened: { food: Food; lesson: (cut: string) => Lesson } | undefined
 let engine: Promise<ManifoldToplevel> | undefined
 export async function loadLesson(
   food: Food,
@@ -66,16 +67,21 @@ export async function loadLesson(
     if (signal.aborted) throw Error('aborted')
   }
   if (!manual) {
-    const name = food.id + '-' + cut,
-      root = 'foods/' + food.id
-    const ready = download(root)
-    // The opening lesson is already here. Its food's other lessons follow in the background.
-    if (name === opening) ready.catch(() => {})
-    else await ready
-    await reached(0.6)
-    const file = await readFile((name === opening ? '/' : '/' + root + '/') + name + '.br')
-    await reached(0.8)
-    return unpack(file)
+    if (opened?.food !== food) {
+      const root = 'foods/' + food.id
+      const ready = download(root)
+      // The opening lesson is already here. Its food's other lessons follow in the background.
+      const opening = food === foods[0] && cut === food.cuts[0]
+      if (opening) ready.catch(() => {})
+      else await ready
+      await reached(0.6)
+      const file = await readFile(opening ? '/opening.br' : '/' + root + '/lessons.br')
+      await reached(0.8)
+      const lesson = unpack(file)
+      if (opening) return lesson(cut)
+      opened = { food, lesson }
+    }
+    return opened.lesson(cut)
   }
   await download('engine')
   await reached(0.4)
@@ -91,11 +97,21 @@ export async function loadLesson(
   }
 }
 
-// WeChat sizes the banner itself and gives it no height while it has nothing to show.
-export const Banner = () =>
-  BANNER_UNIT
-    ? createElement(View, { className: 'banner' }, createElement(Ad, { unitId: BANNER_UNIT }))
-    : null
+// The ad has no height until WeChat has one to show, and it must stay in place after an error.
+export function Banner({ children }: { children: ReactNode }) {
+  const [shown, show] = useState(false)
+  return createElement(
+    Fragment,
+    null,
+    BANNER_UNIT &&
+      createElement(Ad, {
+        unitId: BANNER_UNIT,
+        onLoad: () => show(true),
+        onError: () => show(false),
+      }),
+    !shown && children,
+  )
+}
 
 let query = ''
 export const sharedQuery = () => query

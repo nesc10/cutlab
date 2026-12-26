@@ -820,6 +820,10 @@ article > header {
   font-size: 14px;
   line-height: 1.78;
 }
+.banner {
+  min-height: 100px;
+  margin: 6px 0 10px;
+}
 .tabs {
   justify-content: start;
   gap: 32px;
