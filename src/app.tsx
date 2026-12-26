@@ -46,7 +46,7 @@ import { sample } from './timeline.ts'
 import { cutRange, type Manual } from './engine.ts'
 import { useLesson } from './useLesson.ts'
 import { formatRoute, parseRoute, routeModes as modes, type RouteMode as Mode } from './url.ts'
-import { copyLink, openingQuery, revealChosen, showQuery, thumbnail } from './platform.ts'
+import { Banner, copyLink, openingQuery, revealChosen, showQuery, thumbnail } from './platform.ts'
 
 function Icon({
   title,
@@ -108,6 +108,14 @@ function Reference({ href, children }: { href: string; children: ReactNode }) {
     </a>
   )
 }
+const logo = (
+  <svg viewBox="0 0 40 40" fill="none">
+    <rect width="40" height="40" rx="12" fill="#22684e" />
+    <path d="M9 23Q6 12 22 14Q23 27 13 30Z" fill="#fafdf6" />
+    <path d="M25 14 31 12Q36 25 17 31Z" fill="#b5d579" />
+    <path d="m18 14-4-6m6 5 3-6" stroke="white" strokeWidth="2.7" strokeLinecap="round" />
+  </svg>
+)
 export function App() {
   const initial = useMemo(() => parseRoute(openingQuery(), foods), [])
   const [food, choose] = useState(initial.food),
@@ -744,12 +752,32 @@ export function App() {
       </div>
     </>
   )
+  const loading = (
+    <div className="loading" role={player.error ? 'alert' : undefined}>
+      {player.error || '正在准备' + food.name}
+      {player.error ? (
+        <button className="primary" onClick={player.again}>
+          重试
+        </button>
+      ) : (
+        <i>
+          <b style={{ width: player.progress * 100 + '%' }} />
+        </i>
+      )}
+    </div>
+  )
   const term = keyword.trim().toLowerCase()
   const matches = food.cuts.filter((c) =>
     [methods[c].name, methods[c].alias].join(' ').toLowerCase().includes(term),
   )
   return (
     <div className={'app ' + (immersive ? 'immersive' : '')} onClick={() => open('')}>
+      {!player.opened && (
+        <div className="splash">
+          {logo}
+          {loading}
+        </div>
+      )}
       <header className="top">
         <button
           className="brand"
@@ -759,12 +787,7 @@ export function App() {
             turnCamera('等轴视角')
           }}
         >
-          <svg viewBox="0 0 40 40" fill="none">
-            <rect width="40" height="40" rx="12" fill="#22684e" />
-            <path d="M9 23Q6 12 22 14Q23 27 13 30Z" fill="#fafdf6" />
-            <path d="M25 14 31 12Q36 25 17 31Z" fill="#b5d579" />
-            <path d="m18 14-4-6m6 5 3-6" stroke="white" strokeWidth="2.7" strokeLinecap="round" />
-          </svg>
+          {logo}
           Cutlab
         </button>
         <nav>
@@ -821,7 +844,7 @@ export function App() {
               ref={player.host}
               aria-label={food.name + current.name + '三维场景'}
             />
-            {busy && <span className="loading">准备三维场景…</span>}
+            {player.opened && (busy || (!lab && player.error)) && loading}
             {player.unsupported && steps[active] && (
               <div className="fallback">
                 <Thumb food={food} />
@@ -831,11 +854,6 @@ export function App() {
                 </p>
                 <p>仍可使用时间轴和文字步骤学习。</p>
               </div>
-            )}
-            {!lab && player.error && (
-              <span role="alert" className="loading">
-                {player.error}
-              </span>
             )}
             <div className="scene-head">
               {!lab ? (
@@ -1055,6 +1073,7 @@ export function App() {
             </div>
           )}
           {lab ? experiment : lessonPanel}
+          <Banner />
         </aside>
       </main>
       <dialog
@@ -1101,7 +1120,7 @@ export function App() {
               <Reference href={safetyVideo}>握刀安全视频</Reference>
               <Reference href={safetyLink}>查阅刀具安全资料</Reference>
             </div>
-          ) : (
+          ) : dialog === '可用刀法' ? (
             <>
               <label className="search">
                 <Search />
@@ -1116,7 +1135,7 @@ export function App() {
                 {!matches.length && <p className="empty">没有匹配的刀法</p>}
               </div>
             </>
-          )}
+          ) : null}
         </article>
       </dialog>
     </div>

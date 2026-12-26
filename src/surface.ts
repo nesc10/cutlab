@@ -35,7 +35,12 @@ export async function createSurface(container: HTMLElement) {
   }
 }
 
-export function paint(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void) {
+export function paint(
+  _name: string,
+  w: number,
+  h: number,
+  draw: (g: CanvasRenderingContext2D) => void,
+) {
   const c = document.createElement('canvas')
   c.width = w
   c.height = h

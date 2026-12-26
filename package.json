@@ -10,8 +10,9 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && npm run bake && vite build --base=./",
-    "build:wechat": "node scripts/engine.mjs && node wechat/build.mjs",
-    "build:all": "npm run build && npm run build:wechat",
+    "build:wechat": "npm run bake && npm run pack:wechat",
+    "build:all": "npm run build && npm run pack:wechat",
+    "pack:wechat": "node scripts/engine.mjs && node wechat/build.mjs",
     "preview": "vite preview",
     "test": "node --experimental-strip-types --test tests/*.test.ts",
     "browser": "node tests/browser.mjs",

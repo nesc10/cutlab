@@ -16,6 +16,13 @@ function load(path) {
         else if (part !== '.' && part) parts.push(part)
       return load(parts.join('/') + '.js')
     }
+    require.async = async (request) => {
+      calls.push(['package', request])
+      if (window.offline) throw Error('offline')
+      const loaded = require(request)
+      downloaded.add(request.replace(/^\.\/|\/ready\.js$/g, ''))
+      return loaded
+    }
     module.factory(
       require,
       module,
@@ -66,12 +73,21 @@ const WXWebAssembly = {
   async instantiate(path, imports) {
     if (typeof path !== 'string' || !/^\/[\w/]+\.wasm(\.br)?$/.test(path))
       throw Error('package path required')
-    // The test server sends the packaged Brotli file decoded.
-    return WebAssembly.instantiate(await (await fetch(path)).arrayBuffer(), imports)
+    return WebAssembly.instantiate(await readPackaged(path), imports)
   },
 }
 
 const calls = (window.calls = [])
+// Files of a package can be read only after the package was downloaded.
+const downloaded = new Set()
+async function readPackaged(path) {
+  const root = path.match(/^\/(engine|foods\/\w+)\//)?.[1]
+  if (root && !downloaded.has(root)) throw Error(root + ' is not downloaded')
+  // The test server sends packaged Brotli files decoded.
+  const response = await fetch(path)
+  if (!response.ok) throw Error('missing file ' + path)
+  return response.arrayBuffer()
+}
 const windowInfo = () => ({
   windowWidth: innerWidth,
   windowHeight: innerHeight,
@@ -90,9 +106,16 @@ const wx = {
   getEnterOptionsSync: () => ({ path: 'pages/index/index', query: {} }),
   setClipboardData: (options) => calls.push(['clipboard', options.data]),
   nextTick: (callback) => Promise.resolve().then(callback),
+  getFileSystemManager: () => ({
+    readCompressedFile({ filePath, compressionAlgorithm, success, fail }) {
+      if (compressionAlgorithm !== 'br') throw Error('unknown compression')
+      readPackaged(filePath).then((data) => success({ data }), fail)
+    },
+  }),
   createOffscreenCanvas({ width, height }) {
     if (Math.max(width, height) > 1365) throw Error('2D canvas is larger than 1365 px')
-    return Object.assign(document.createElement('canvas'), { width, height })
+    const canvas = Object.assign(document.createElement('canvas'), { width, height })
+    return Object.assign(canvas, { createImage: () => new Image() })
   },
   createSelectorQuery() {
     const found = []

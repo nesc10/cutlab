@@ -28,6 +28,9 @@ export function useLesson(
     clock = useRef(0)
   const cache = useRef<{ key: string; lesson: Lesson } | null>(null)
   const [busy, setBusy] = useState(true)
+  // The first lesson loads behind an opening screen, together with the scene itself.
+  const [opened, open] = useState(false),
+    [progress, setProgress] = useState(0.1)
   const [retry, reload] = useState(0)
   const steps = useMemo(() => lessonSteps(lesson), [lesson])
   const chapters = useMemo(() => steps.map((s) => s.at), [steps])
@@ -61,14 +64,21 @@ export function useLesson(
       seek(0)
     }
     if (!retry && !unsupported) return
+    const base = opened ? 0.1 : 0.4
+    const report = (done: number) => setProgress(base + (1 - base) * done)
+    report(0)
     const receive = (l: Lesson) => {
       if (controller.signal.aborted) return
-      setBusy(false)
-      setLesson(l)
-      if (manual) manual.accept?.()
-      else cache.current = { key, lesson: l }
+      if (!manual) cache.current = { key, lesson: l }
+      const at = manual ? l.duration : 0
+      // The first drawing prepares the graphics card, so it happens before the scene is revealed.
       view.current?.load(l, food)
-      seek(manual ? l.duration : 0)
+      view.current?.draw(at, guides, 'live', 0)
+      setBusy(false)
+      open(true)
+      setLesson(l)
+      manual?.accept?.()
+      seek(at)
     }
     function failure(msg: string) {
       if (controller.signal.aborted) return
@@ -77,7 +87,7 @@ export function useLesson(
     }
     if (!manual && cache.current?.key === key) receive(cache.current.lesson)
     else
-      loadLesson(food, cut, manual?.cuts, controller.signal)
+      loadLesson(food, cut, manual?.cuts, controller.signal, report)
         .then(receive)
         .catch((error: Error) => failure(error.message))
     return () => controller.abort()
@@ -155,8 +165,11 @@ export function useLesson(
     view,
     lesson,
     busy,
+    opened,
+    progress,
     error,
     clearError: () => setError(''),
+    again: () => reload((n) => n + 1),
     unsupported,
     time,
     seek,
