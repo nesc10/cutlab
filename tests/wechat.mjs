@@ -116,6 +116,8 @@ async function run() {
     assert.equal(await page.locator('.left .food').count(), 0)
     const meter = page.locator('.dev-fps')
     assert.equal(await meter.count(), 0, 'no FPS label in release')
+    const nav = await page.locator('.h5-nav').boundingBox()
+    assert.ok(Math.abs(nav.x + nav.width / 2 - 390 / 2) < 1, 'the header tabs are centred')
     await page.screenshot({ path: dir + '/home.png' })
     await page.goto(address + '?testVersion=trial')
     await ready()

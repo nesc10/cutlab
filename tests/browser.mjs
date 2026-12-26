@@ -117,8 +117,11 @@ for (const engine of [chromium, webkit, firefox]) {
       await page.setViewportSize({ width, height })
       await page.waitForTimeout(210)
       await check()
-      if (height > 500)
+      if (height > 500) {
         assert.deepEqual(await page.locator('nav button:visible').allTextContents(), navigation)
+        const nav = await page.locator('nav').boundingBox()
+        assert.ok(Math.abs(nav.x + nav.width / 2 - width / 2) < 1, 'the header tabs are centred')
+      }
       if (width === 320) {
         const bar = await page.locator('.player').boundingBox()
         const forms = await page.locator('.forms').boundingBox()
