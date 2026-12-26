@@ -1,9 +1,10 @@
 import { chromium } from 'playwright'
-import { writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import { foods } from '../src/produce.ts'
 import { methods } from '../src/catalog.ts'
 
+mkdirSync('evidence', { recursive: true })
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
 try {
   const page = await browser.newPage({ viewport: { width: 1330, height: 900 } })
