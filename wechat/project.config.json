@@ -1,7 +1,7 @@
 {
   "miniprogramRoot": "./",
   "projectname": "cutlab",
-  "description": "Cutlab 刀工课堂",
+  "description": "Cutlab刀工",
   "appid": "touristappid",
   "compileType": "miniprogram",
   "setting": {
