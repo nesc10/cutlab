@@ -80,3 +80,9 @@ page {
 .range {
   flex: 1;
 }
+/* WeChat needs 300 px for a banner, more than the panel leaves on the narrowest phones. */
+@media (max-width: 340px) {
+  .ad {
+    margin: 0 -10px;
+  }
+}

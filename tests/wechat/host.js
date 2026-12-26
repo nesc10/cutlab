@@ -186,6 +186,9 @@ const events = {
   bindtouchmove: 'pointermove',
   catchtouchmove: 'pointermove',
   bindtouchend: 'pointerup',
+  bindload: 'load',
+  binderror: 'error',
+  bindclose: 'close',
 }
 let page
 function send(element, type, event, detail) {

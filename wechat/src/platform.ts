@@ -1,7 +1,7 @@
 // WeChat implementation of src/platform.ts.
 import { createElement, Fragment, useState, type ReactNode } from 'react'
 import Taro from '@tarojs/taro'
-import { Ad } from '@tarojs/components'
+import { Ad, View } from '@tarojs/components'
 import type { ManifoldToplevel } from 'manifold-3d'
 import type ManifoldModule from 'manifold-3d'
 import { buildLesson, type Lesson, type Manual } from '../../src/engine.ts'
@@ -108,18 +108,24 @@ export async function loadLesson(
   }
 }
 
-// The ad has no height until WeChat has one to show, and it must stay in place after an error.
+// The tip fills the space whenever no ad is shown: without an ad unit, before one loads, after an
+// error and once the learner closes it. The ad itself must stay in place after an error.
 export function Banner({ children }: { children: ReactNode }) {
   const [shown, show] = useState(false)
   return createElement(
     Fragment,
     null,
     BANNER_UNIT &&
-      createElement(Ad, {
-        unitId: BANNER_UNIT,
-        onLoad: () => show(true),
-        onError: () => show(false),
-      }),
+      createElement(
+        View,
+        { className: 'ad' },
+        createElement(Ad, {
+          unitId: BANNER_UNIT,
+          onLoad: () => show(true),
+          onError: () => show(false),
+          onClose: () => show(false),
+        }),
+      ),
     !shown && children,
   )
 }

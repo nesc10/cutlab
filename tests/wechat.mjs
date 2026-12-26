@@ -118,7 +118,21 @@ async function run() {
     assert.equal(await meter.count(), 0, 'no FPS label in release')
     const nav = await page.locator('.h5-nav').boundingBox()
     assert.ok(Math.abs(nav.x + nav.width / 2 - 390 / 2) < 1, 'the header tabs are centred')
+    await count('.banner .tip', 1, 'the tip fills the banner space without an ad')
     await page.screenshot({ path: dir + '/home.png' })
+    // Only a build with BANNER_UNIT has an ad. WeChat's events are sent by hand here.
+    const ad = page.locator('.banner wx-ad')
+    if (await ad.count())
+      for (const [event, tips] of [
+        ['load', 0],
+        ['close', 1],
+        ['load', 0],
+        ['error', 1],
+      ]) {
+        await ad.dispatchEvent(event)
+        await count('.banner .tip', tips, 'the tip after the ad event ' + event)
+        await count('.banner wx-ad', 1, 'the ad stays in place')
+      }
     await page.goto(address + '?testVersion=trial')
     await ready()
     assert.equal(await meter.count(), 0, 'no FPS label in trial')
