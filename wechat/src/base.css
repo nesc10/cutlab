@@ -56,8 +56,8 @@ page {
   border-radius: 3px;
 }
 .h5-label .h5-input.checkbox.checked {
-  border-color: #216b4e;
-  background: #216b4e;
+  border-color: var(--green);
+  background: var(--green);
   box-shadow: inset 0 0 0 2px #fff;
 }
 .select-value {

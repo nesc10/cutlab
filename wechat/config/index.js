@@ -1,7 +1,10 @@
+const { readFileSync } = require('fs')
 const path = require('path')
 
 const root = path.resolve(__dirname, '../..')
 const shared = path.join(root, 'src')
+// The native slider takes its colour as an attribute, so the theme colour is read from the styles.
+const [, green] = readFileSync(path.join(shared, 'style.css'), 'utf8').match(/--green:\s*(#\w+)/)
 const local = (name) => path.join(__dirname, '../src', name)
 // The shared source is compiled as it is. Only these modules differ from the website.
 const replacements = [
@@ -17,6 +20,7 @@ module.exports = {
   sourceRoot: 'src',
   outputRoot: '../dist-wechat',
   framework: 'react',
+  defineConstants: { THEME_GREEN: JSON.stringify(green) },
   compiler: { type: 'webpack5', prebundle: { enable: false } },
   cache: { enable: false },
   logger: { quiet: false, stats: false },
