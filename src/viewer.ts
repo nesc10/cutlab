@@ -3,6 +3,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { deg, type Food } from './produce.ts'
 import type { Lesson, Piece } from './engine.ts'
 import { sample, smooth, separations } from './timeline.ts'
+import { createSurface } from './surface.ts'
 import { add, board, cleaver, foodMaterial, geometry, softShadow, stalk } from './objects.ts'
 
 import { cameras, type CameraName, type Guides, type Inspect } from './settings.ts'
@@ -103,19 +104,14 @@ function guideLine(points: T.Vector3[], dashed = true) {
   line.computeLineDistances()
   return line
 }
-export function createViewer(container: HTMLElement) {
-  const renderer = new T.WebGLRenderer({
-    alpha: true,
-    antialias: true,
-    powerPreference: 'high-performance',
-  })
+export async function createViewer(container: HTMLElement) {
+  const surface = await createSurface(container)
+  const { renderer, small } = surface
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = T.PCFShadowMap
-  const canvas = renderer.domElement
-  container.append(canvas)
   const scene = new T.Scene(),
     camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 3500)
-  const controls = new OrbitControls(camera, canvas)
+  const controls = new OrbitControls(camera, surface.pointer)
   controls.minZoom = 0.25
   controls.maxZoom = 10
   controls.screenSpacePanning = true
@@ -124,7 +120,6 @@ export function createViewer(container: HTMLElement) {
   const sun = new T.DirectionalLight(0xfff8ea, 2.05)
   sun.position.set(-160, 440, 120)
   sun.castShadow = true
-  const small = matchMedia('(max-width: 800px)').matches
   sun.shadow.mapSize.setScalar(small ? 768 : 1024)
   Object.assign(sun.shadow.camera, {
     left: -245,
@@ -181,12 +176,9 @@ export function createViewer(container: HTMLElement) {
   grain.visible = false
   grain.position.set(0, 1, 75)
   scene.add(axes, rollGroup, grain)
-  const label = document.createElement('span')
-  label.className = 'annotation'
-  const grainLabel = document.createElement('span')
-  grainLabel.className = 'annotation grain'
+  const label = surface.label('annotation')
+  const grainLabel = surface.label('annotation grain')
   grainLabel.textContent = '肌纤维方向'
-  container.append(label, grainLabel)
   let lesson: Lesson,
     f: Food,
     pack: ReturnType<typeof layout>,
@@ -220,10 +212,9 @@ export function createViewer(container: HTMLElement) {
     label.style.top = (1 - p.y) * 50 + '%'
   }
   function resize() {
-    const w = container.clientWidth,
-      h = container.clientHeight
+    const { w, h, ratio } = surface.size()
     if (!w || !h) return
-    renderer.setPixelRatio(Math.min(devicePixelRatio, small ? 1.6 : 2))
+    renderer.setPixelRatio(Math.min(ratio, small ? 1.6 : 2))
     renderer.setSize(w, h)
     const unit = Math.max(frameWidth / w, (frameWidth * 0.793) / h)
     camera.left = (-w * unit) / 2
@@ -233,8 +224,7 @@ export function createViewer(container: HTMLElement) {
     camera.updateProjectionMatrix()
     render()
   }
-  const observer = new ResizeObserver(resize)
-  observer.observe(container)
+  surface.onResize(resize)
   function view(name: CameraName = '等轴视角') {
     chosen = name
     controls.target.copy(mode === 'single' ? new V(0, 0, 0) : center)
@@ -549,15 +539,12 @@ export function createViewer(container: HTMLElement) {
       render()
     },
     dispose() {
-      observer.disconnect()
       controls.dispose()
       sun.shadow.dispose()
       dispose(scene)
       renderer.dispose()
-      canvas.remove()
-      label.remove()
-      grainLabel.remove()
+      surface.dispose()
     },
   }
 }
-export type Viewer = ReturnType<typeof createViewer>
+export type Viewer = Awaited<ReturnType<typeof createViewer>>

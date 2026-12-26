@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
+import { paint } from './surface.ts'
 import type { Food } from './produce.ts'
 import type { Piece } from './engine.ts'
 
@@ -23,12 +24,8 @@ function texture(
   h: number,
   draw: (g: CanvasRenderingContext2D, rand: () => number) => void,
 ) {
-  const c = document.createElement('canvas')
-  c.width = w
-  c.height = h
   let seed = 52
-  draw(c.getContext('2d')!, () => (seed = Math.imul(seed, 16807) >>> 0) / 4294967296)
-  const map = new T.CanvasTexture(c)
+  const map = paint(w, h, (g) => draw(g, () => (seed = Math.imul(seed, 16807) >>> 0) / 4294967296))
   map.colorSpace = T.SRGBColorSpace
   map.anisotropy = 8
   return map

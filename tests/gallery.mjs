@@ -17,7 +17,7 @@ try {
     const area = document.createElement('div')
     area.style.cssText = 'position:fixed;top:0;left:0;width:332px;height:238px'
     document.body.append(area)
-    const viewer = createViewer(area)
+    const viewer = await createViewer(area)
     const sheet = document.createElement('canvas')
     sheet.width = 332 * 4
     sheet.height = 238 * 4

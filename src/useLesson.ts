@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { type Food } from './produce.ts'
 import type { Lesson, Manual } from './engine.ts'
 import { jump, lessonSteps, stops } from './timeline.ts'
-import { unpackLesson } from './lessonFile.ts'
+import { loadLesson } from './platform.ts'
 import type { Viewer } from './viewer.ts'
 import type { Guides, Inspect } from './settings.ts'
 
@@ -38,9 +38,9 @@ export function useLesson(
   useEffect(() => {
     let active = true
     import('./viewer.ts')
-      .then(({ createViewer }) => {
-        if (!active) return
-        const viewer = createViewer(host.current!)
+      .then(({ createViewer }) => createViewer(host.current!))
+      .then((viewer) => {
+        if (!active) return viewer.dispose()
         view.current = viewer
         reload((n) => n + 1)
       })
@@ -53,7 +53,6 @@ export function useLesson(
   useEffect(() => {
     const key = food.id + '-' + cut
     const controller = new AbortController()
-    let worker: Worker | undefined
     play(false)
     setBusy(true)
     setError('')
@@ -76,22 +75,12 @@ export function useLesson(
       setBusy(false)
       setError(msg)
     }
-    if (manual || !('DecompressionStream' in globalThis)) {
-      worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
-      worker.onmessage = ({ data }) => (data.error ? failure(data.error) : receive(data.lesson))
-      worker.onerror = () => failure('当前设备无法启动几何计算，请返回标准课程。')
-      worker.postMessage({ food, cut, manual: manual?.cuts, key })
-    } else if (cache.current?.key === key) receive(cache.current.lesson)
+    if (!manual && cache.current?.key === key) receive(cache.current.lesson)
     else
-      fetch(import.meta.env.BASE_URL + 'lessons/' + key + '.bin', { signal: controller.signal })
-        .then((r) => r.arrayBuffer())
-        .then(unpackLesson)
+      loadLesson(food, cut, manual?.cuts, controller.signal)
         .then(receive)
-        .catch(() => failure('课程加载失败，请刷新页面重试。'))
-    return () => {
-      controller.abort()
-      worker?.terminate()
-    }
+        .catch((error: Error) => failure(error.message))
+    return () => controller.abort()
   }, [food, cut, manual, retry, unsupported])
   function move(by: number, knife = false) {
     if (!lesson) return
