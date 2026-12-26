@@ -1,5 +1,6 @@
 import { chromium } from 'playwright'
-import { writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
+mkdirSync('evidence', { recursive: true })
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
 try {
   const page = await browser.newPage()

@@ -1,43 +1,36 @@
 # Cutlab · 3D 交互式刀工课堂
 
-免费开源的中文刀工学习工具。选择食材和刀法，在浏览器里逐刀播放、360° 旋转观察，也可以自己调整角度试切。
+Cutlab 以微信小程序为主，也可以[在浏览器中使用](https://nesc10.github.io/cutlab/)。[食材库](src/produce.ts)和[刀法目录](src/catalog.ts)包含 39 种食材、70 种起始形态和 39 种刀法，共 271 节演示。支持自动演示、分步教学、自由观察、变速、单块翻转、前后对比和自由实验。
 
-👉 **[立即在线体验 Cutlab](https://nesc10.github.io/cutlab/)**
+## 微信小程序
 
-![Cutlab 刀工课堂桌面端界面](docs/classroom.webp)
-
-## 主要功能
-
-- **课程**：39 种食材、70 种起始形态、39 种刀法，共 271 节三维演示。
-- **真实切割**：每一刀都由 Three.js 与 Manifold 3D 实际切开几何体，保留切面、孔洞、空腔和边角料。
-- **观察**：自动演示、分步教学和自由观察，支持 0.25× 至 2× 变速、多个视角、单块翻转和切前切后对比。
-- **自由实验**：调整刀刃夹角、食材滚动角、落刀位置和片厚，可撤销、重做和回放。
-- **分享**：可复制课程链接，无需注册，不保存任何学习记录。
-
-![Cutlab 自由实验](docs/lab.webp)
-
-## 本地运行
-
-需要 Node 22.18 或更高版本。首次启动会预生成全部课程，约需二十余秒。
+使用 Node.js 22.18 或更高版本。在仓库根目录运行以下命令，再用微信开发者工具导入 `dist-wechat/`。本地 AppID 可放入 `wechat/appid.txt`，缺省时以游客模式构建。广告单元由构建环境变量 `BANNER_UNIT` 指定，未设置时显示刀工小贴士。
 
 ```sh
 npm ci
-npm run dev
-```
-
-## 网页与微信小程序
-
-两个版本共用 `src/` 里的同一份源码，改一处后用一条命令全部重新构建。差异、限制和检查范围见[两端说明](docs/platforms.md)。
-
-```sh
 npm ci --prefix wechat
-npm run build:all
+npm run build:wechat
 ```
+
+首课和贴图随主包提供，其余课程按起始形态[分包加载](wechat/src/platform.ts)。[课程编码](src/lessonPack.ts)保留原始坐标、三角面和边角料。自由实验在首次使用时加载 [Manifold 引擎](scripts/engine.mjs)，按用户输入现场切割。两端共用[切割算法](src/engine.ts)，尺寸单位为 mm。
+
+## 构建和验证
+
+| 命令 | 检查范围 |
+| --- | --- |
+| `npm test` | 几何、体积守恒、分步回放、课程压缩和合并绘制 |
+| `npm run build:all` | 构建网页和小程序，检查微信模板、样式、包体 |
+| `node --experimental-strip-types tests/engine.mjs` | 比对 271 课的微信引擎结果、分包数据和网页课程 |
+| `node --experimental-strip-types tests/wechat.mjs` | 在浏览器中运行微信产物，检查所有课程和交互流程 |
+| `PROFILE=1 node --experimental-strip-types tests/wechat.mjs` | 采样首课、莲藕切丁收尾与连续排布，记录就绪时间、绘制频率和页面更新 |
+| `npm run dev` 和 `npm run browser` | 启动网页开发服务，再在另一个终端运行网页回归 |
+
+微信测试需先构建，默认使用 Chromium，设置 `ENGINE=webkit` 可切换浏览器内核。修改砧板或菜刀纹理后运行 `node scripts/textures.mjs`，再重新构建。测试截图和报告保存在本地 `evidence/`。
+
+[移动端渲染](src/viewer.ts)以每秒 60 帧为目标。微信画布关闭多重采样抗锯齿，播放时根据负载降低绘制分辨率，暂停观察时最高使用 2 倍像素比。静止阶段复用上一帧，页面隐藏时停止播放循环。[浏览器模拟](tests/wechat/host.js)的回调频率不能代表手机实际显示帧率。请用微信预览在目标手机上连续循环播放，检查帧时间、功耗、温升和后台恢复。
+
+微信接口参考 [Canvas](https://developers.weixin.qq.com/miniprogram/dev/framework/ability/canvas.html)、[分包异步化](https://developers.weixin.qq.com/miniprogram/dev/framework/subpackages/async.html)、[压缩文件读取](https://developers.weixin.qq.com/miniprogram/dev/api/file/FileSystemManager.readCompressedFile.html)和 [WXWebAssembly](https://developers.weixin.qq.com/miniprogram/dev/framework/performance/wasm.html)。
 
 ## 许可
 
-[AGPL-3.0](LICENSE)
-
----
-
-Cutlab is an open-source, Chinese-language interactive 3D knife-skills classroom built with React, Three.js and Manifold 3D. It runs entirely in the browser, with no backend or sign-in.
+[AGPL-3.0](LICENSE) · [第三方许可](public/THIRD_PARTY_LICENSES.txt)
