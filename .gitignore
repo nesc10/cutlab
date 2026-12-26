@@ -1,6 +1,7 @@
 node_modules/
 dist/
 dist-wechat/
+wechat/appid.txt
 .engine/
 .DS_Store
 .tmp/

@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process'
 import {
   chmodSync,
   copyFileSync,
+  existsSync,
   mkdirSync,
   readFileSync,
   readdirSync,
@@ -121,6 +122,12 @@ writeFileSync(
       .join('') +
     '}\n',
 )
+// The AppID stays out of the repository. Without the file the build opens as a guest project.
+if (existsSync(here('appid.txt'))) {
+  const project = JSON.parse(readFileSync(out + '/project.config.json', 'utf8'))
+  project.appid = readFileSync(here('appid.txt'), 'utf8').trim()
+  writeFileSync(out + '/project.config.json', JSON.stringify(project, null, 2))
+}
 const app = JSON.parse(readFileSync(out + '/app.json', 'utf8'))
 app.subPackages = packages.map((root) => ({ root, pages: ['index'] }))
 writeFileSync(out + '/app.json', JSON.stringify(app))
