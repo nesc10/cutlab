@@ -36,6 +36,8 @@
 | `node --experimental-strip-types tests/xhs.mjs`    | 小红书产物的流程和 271 课，屏蔽容器禁用的接口     |
 | `node --experimental-strip-types tests/wechat.mjs` | 微信产物的流程和 271 课，在浏览器里模拟小程序环境 |
 
+小红书还可以用官方模拟器复查：`redapp dev --dir dist-xhs`。它会显示状态栏和右上角按钮的遮挡，页面通过 `getWindowInfo` 留出这些位置。
+
 后三条可以加 `序号 总份数` 分开并行，例如 `0 6`。加 `ENGINE=webkit` 用 Safari 内核运行。
 
 ## 限制
