@@ -172,10 +172,15 @@ async function run() {
       'a restart needs no subpackage or decompression for the saved form',
     )
 
-    await page.evaluate(async (path) => {
-      const cache = await caches.open('wx-files')
-      await cache.put(path, new Response('obsolete'))
-    }, potato)
+    await page.evaluate(
+      (filePath) =>
+        new Promise((success, fail) =>
+          wx
+            .getFileSystemManager()
+            .writeFile({ filePath, data: new ArrayBuffer(8), success, fail }),
+        ),
+      potato,
+    )
     await page.goto(address + '?food=potato&cut=dice')
     await ready()
     assert.deepEqual(

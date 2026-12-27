@@ -79,7 +79,12 @@ const WXWebAssembly = {
 
 const calls = (window.calls = [])
 // Stand in for persistent user files across client restarts.
-const files = caches.open('wx-files')
+const files = new Promise((resolve, reject) => {
+  const open = indexedDB.open('wx-files', 1)
+  open.onupgradeneeded = () => open.result.createObjectStore('files')
+  open.onsuccess = () => resolve(open.result)
+  open.onerror = () => reject(open.error)
+})
 // Files of a package can be read only after the package was downloaded.
 const downloaded = new Set()
 async function readPackaged(path) {
@@ -119,14 +124,20 @@ const wx = {
   getFileSystemManager: () => ({
     async readFile({ filePath, success, fail }) {
       calls.push(['read', filePath])
-      const stored = await (await files).match(filePath)
-      if (stored) success({ data: await stored.arrayBuffer() })
-      else fail({ errMsg: 'missing file' })
+      const read = (await files).transaction('files').objectStore('files').get(filePath)
+      read.onsuccess = () =>
+        read.result ? success({ data: read.result }) : fail({ errMsg: 'missing file' })
+      read.onerror = fail
     },
-    async writeFile({ filePath, data, fail }) {
+    async writeFile({ filePath, data, success, fail }) {
       if (window.full) return fail({ errMsg: 'no space' })
-      await (await files).put(filePath, new Response(data))
-      calls.push(['saved', filePath])
+      const write = (await files).transaction('files', 'readwrite')
+      write.objectStore('files').put(data, filePath)
+      write.oncomplete = () => {
+        calls.push(['saved', filePath])
+        success?.()
+      }
+      write.onabort = fail
     },
     readCompressedFile({ filePath, compressionAlgorithm, success, fail }) {
       calls.push(['decompress', filePath])
