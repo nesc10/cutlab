@@ -13,9 +13,11 @@
 
 ## 微信小程序的本地数据
 
+在食材库点食材右侧的星标即可收藏或取消收藏。点“我的收藏”可筛选已收藏食材，也可继续搜索或按分类筛选。收藏只用[本地存储](https://docs.taro.zone/docs/apis/storage/setStorageSync)保存食材编号，所有起始形态共用一个星标。收藏不会下载课程，也不会跨设备同步。清除小程序数据后，收藏和缓存可能丢失。
+
 标准课程按食材形态缓存。首次打开可能需要下载微信分包，之后优先使用本机文件。最近打开的 3 个课程包保留在内存中，重新启动后仍需读取文件并绘制三维场景。当前 70 个形态全部缓存约占 17.3 MB，课程更新或文件损坏后会重新获取对应分包。首课随主包提供，自由实验按实际操作计算。
 
-实现使用[小程序文件系统](https://docs.taro.zone/docs/apis/files/FileSystemManager)。构建小程序后，运行 `node --experimental-strip-types tests/wechat.mjs` 可在浏览器中模拟切换食材、重启后离线读取、缓存失效和空间不足。真机的文件读写和微信分包行为仍需在设备上验证。
+课程缓存使用[小程序文件系统](https://docs.taro.zone/docs/apis/files/FileSystemManager)。构建小程序后，运行 `node --experimental-strip-types tests/wechat.mjs` 可在浏览器中验证收藏增删、重启后保留、组合筛选，并模拟切换食材、重启后离线读取、缓存失效和空间不足。真机的文件读写和微信分包行为仍需在设备上验证。
 
 ## 快速开始
 

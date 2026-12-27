@@ -4,6 +4,7 @@ import {
   FlaskConical,
   CircleHelp,
   Search,
+  Star,
   ChevronDown,
   ChevronRight,
   ChevronLeft,
@@ -116,7 +117,15 @@ const logo = (
     <path d="m18 14-4-6m6 5 3-6" stroke="white" strokeWidth="2.7" strokeLinecap="round" />
   </svg>
 )
-export function App({ visible = true, wide = true }: { visible?: boolean; wide?: boolean }) {
+export function App({
+  visible = true,
+  wide = true,
+  favorites,
+}: {
+  visible?: boolean
+  wide?: boolean
+  favorites?: { ids: string[]; toggle: (id: string) => void }
+}) {
   const initial = useMemo(() => parseRoute(openingQuery(), foods), [])
   const [food, choose] = useState(initial.food),
     [cut, method] = useState(initial.cut)
@@ -129,7 +138,8 @@ export function App({ visible = true, wide = true }: { visible?: boolean; wide?:
     [immersive, expand] = useState(false)
   const [query, search] = useState(''),
     [keyword, lookup] = useState(''),
-    [category, filter] = useState(categories[0])
+    [category, filter] = useState(categories[0]),
+    [onlyFavorites, showFavorites] = useState(false)
   const [guides, setGuides] = useState(defaults),
     [camera, setCamera] = useState<CameraName>('等轴视角')
   const [inspect, inspectAs] = useState<Inspect>('live'),
@@ -197,6 +207,7 @@ export function App({ visible = true, wide = true }: { visible?: boolean; wide?:
     if (list.some(({ matches }) => matches.includes(f))) return
     search('')
     filter(categories[0])
+    showFavorites(false)
   }
   function browse(name: string) {
     if (name === '食材库') revealIngredient(food)
@@ -322,13 +333,14 @@ export function App({ visible = true, wide = true }: { visible?: boolean; wide?:
     const term = query.trim().toLowerCase()
     return ingredients
       .filter(({ cover }) => category === categories[0] || cover.category === category)
+      .filter(({ cover }) => !onlyFavorites || favorites?.ids.includes(cover.id))
       .map(({ name, cover, forms }) => ({
         name,
         cover,
         matches: forms.filter((f) => foodKeywords(f).includes(term)),
       }))
       .filter(({ matches }) => matches.length)
-  }, [category, query])
+  }, [category, query, onlyFavorites, favorites?.ids])
   const controls = (wide || dialog === '食材库') && (
     <>
       <header className="section-title">
@@ -344,18 +356,30 @@ export function App({ visible = true, wide = true }: { visible?: boolean; wide?:
           </button>
         )}
       </label>
-      <label className="choose">
-        <select aria-label="食材分类" value={category} onChange={(e) => filter(e.target.value)}>
-          {categories.map((c) => (
-            <option key={c}>{c}</option>
-          ))}
-        </select>
-        <ChevronDown />
-      </label>
+      <div className="food-filters">
+        <label className="choose">
+          <select aria-label="食材分类" value={category} onChange={(e) => filter(e.target.value)}>
+            {categories.map((c) => (
+              <option key={c}>{c}</option>
+            ))}
+          </select>
+          <ChevronDown />
+        </label>
+        {favorites && (
+          <button
+            className="favorite-filter"
+            aria-pressed={onlyFavorites}
+            onClick={() => showFavorites(!onlyFavorites)}
+          >
+            <Star fill={onlyFavorites ? 'currentColor' : 'none'} />
+            我的收藏
+          </button>
+        )}
+      </div>
       <div className="foods">
         {list.map(({ name, cover, matches }) => {
           const current = matches.includes(food)
-          return (
+          const entry = (
             <button
               key={name}
               className={'food ' + (current ? 'chosen' : '')}
@@ -374,8 +398,29 @@ export function App({ visible = true, wide = true }: { visible?: boolean; wide?:
               )}
             </button>
           )
+          if (!favorites) return entry
+          const saved = favorites.ids.includes(cover.id)
+          return (
+            <div className="food-row" key={name}>
+              {entry}
+              <button
+                className="favorite"
+                aria-label={(saved ? '取消收藏' : '收藏') + name}
+                aria-pressed={saved}
+                onClick={() => favorites.toggle(cover.id)}
+              >
+                <Star fill={saved ? 'currentColor' : 'none'} />
+              </button>
+            </div>
+          )
         })}
-        {!list.length && <p className="empty">没有匹配的食材</p>}
+        {!list.length && (
+          <p className="empty">
+            {onlyFavorites && !favorites?.ids.length
+              ? '还没有收藏。点食材右侧的星标即可收藏。'
+              : '没有匹配的食材'}
+          </p>
+        )}
       </div>
     </>
   )

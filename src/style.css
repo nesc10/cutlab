@@ -267,7 +267,13 @@ article > header {
   width: 100%;
   font-weight: 550;
 }
+.food-filters {
+  display: flex;
+  align-items: center;
+  flex: none;
+}
 .choose {
+  flex: 1;
   height: 51px;
   color: #5c675e;
   font-size: 13px;
@@ -346,6 +352,51 @@ article > header {
 .food i svg {
   width: 12px;
   stroke-width: 3;
+}
+.favorite-filter {
+  height: 36px;
+  padding: 0 7px;
+  gap: 4px;
+  border-radius: 9px;
+  font-size: 13px;
+  color: #5c675e;
+}
+.favorite-filter svg {
+  width: 16px;
+}
+.favorite-filter[aria-pressed='true'] {
+  color: var(--green);
+  background: var(--soft);
+}
+.food-row {
+  position: relative;
+}
+.food-row .food {
+  padding-right: 46px;
+}
+.favorite {
+  position: absolute;
+  right: 1px;
+  top: 0;
+  bottom: 3px;
+  width: 44px;
+  color: #849088;
+}
+.favorite[aria-pressed='true'] {
+  color: var(--green);
+}
+/* Leave room for the star in the narrow sidebar. */
+.left .favorite-filter {
+  padding-inline: 2px;
+}
+.left .food-row .food {
+  padding-left: 6px;
+  gap: 6px;
+}
+.left .food-row .food i {
+  position: absolute;
+  top: 4px;
+  left: 4px;
 }
 .scene {
   position: relative;

@@ -119,6 +119,12 @@ const wx = {
   getAppBaseInfo: () => ({ SDKVersion: '3.8.0' }),
   getLaunchOptionsSync: () => ({ path: 'pages/index/index', query: {} }),
   getEnterOptionsSync: () => ({ path: 'pages/index/index', query: {} }),
+  getStorageSync: (key) => JSON.parse(localStorage.getItem(key)),
+  setStorageSync(key, value) {
+    if (window.full) throw Error('no space')
+    localStorage.setItem(key, JSON.stringify(value))
+  },
+  showToast: ({ title }) => calls.push(['toast', title]),
   setClipboardData: (options) => calls.push(['clipboard', options.data]),
   nextTick: (callback) => Promise.resolve().then(callback),
   getFileSystemManager: () => ({
