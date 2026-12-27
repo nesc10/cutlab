@@ -6,7 +6,7 @@ import type { ManifoldToplevel } from 'manifold-3d'
 import type ManifoldModule from 'manifold-3d'
 import { buildLesson, type Lesson, type Manual } from '../../src/engine.ts'
 import { foods, type Food } from '../../src/produce.ts'
-import { unpack } from '../../src/lessonPack.ts'
+import { checksum, unpack } from '../../src/lessonPack.ts'
 
 declare const WXWebAssembly: any
 declare const wx: any
@@ -39,13 +39,18 @@ const start = (Module: typeof ManifoldModule) =>
   })
 
 // Written by build.mjs: one function per package, which downloads it when needed.
-const packages: Record<string, () => Promise<unknown>> =
-  __non_webpack_require__('../../packages.js')
+const {
+  packages,
+  checksums,
+}: {
+  packages: Record<string, () => Promise<unknown>>
+  checksums: Record<string, number>
+} = __non_webpack_require__('../../packages.js')
 const download = (name: string) =>
   packages[name]().catch(() => {
     throw Error('下载失败，请检查网络后重试。')
   })
-const readFile = (filePath: string) =>
+const readPackage = (filePath: string) =>
   new Promise<ArrayBuffer>((resolve, reject) =>
     wx.getFileSystemManager().readCompressedFile({
       filePath,
@@ -55,9 +60,33 @@ const readFile = (filePath: string) =>
     }),
   )
 
-// Standard lessons were cut beforehand and come with the packages. Only free practice cuts here.
-// The food opened last stays unpacked, so its other lessons follow at once.
-let opened: { food: Food; lesson: (cut: string) => Lesson } | undefined
+// One file per form. A changed pack replaces its old copy on the next visit.
+const cachePath = (id: string) => wx.env.USER_DATA_PATH + '/cutlab-' + id + '.bin'
+async function readCache(id: string) {
+  try {
+    const file = await new Promise<ArrayBuffer>((resolve, reject) =>
+      wx.getFileSystemManager().readFile({
+        filePath: cachePath(id),
+        success: ({ data }) => resolve(data),
+        fail: reject,
+      }),
+    )
+    if (checksum(new Uint8Array(file)) === checksums[id]) return file
+  } catch {
+    // Missing or inaccessible files fall back to the original package.
+  }
+}
+
+function saveCache(id: string, data: ArrayBuffer) {
+  try {
+    wx.getFileSystemManager().writeFile({ filePath: cachePath(id), data, fail: () => {} })
+  } catch {
+    // A device without writable storage can still play the lesson.
+  }
+}
+
+// Keep only the three most recently unpacked sets of meshes in memory.
+const opened = new Map<string, ReturnType<typeof unpack>>()
 let engine: Promise<ManifoldToplevel> | undefined
 export async function loadLesson(
   food: Food,
@@ -71,20 +100,27 @@ export async function loadLesson(
   }
   if (!manual) {
     const opening = food === foods[0] && cut === food.cuts[0]
-    if (!opening && opened?.food === food) return opened.lesson(cut)
-    const root = 'foods/' + food.id
-    if (!opening) {
-      await download(root)
+    const key = opening ? 'opening' : 'foods/' + food.id
+    let lesson = opened.get(key)
+    if (lesson) {
+      opened.delete(key)
+    } else {
+      let file = opening ? await readPackage('/opening.br') : await readCache(food.id)
       check()
-      report(0.6)
+      if (!file) {
+        await download(key)
+        check()
+        report(0.6)
+        file = await readPackage('/' + key + '/lessons.br')
+        check()
+        saveCache(food.id, file)
+      }
+      report(0.8)
+      lesson = unpack(file)
     }
-    const file = await readFile(opening ? '/opening.br' : '/' + root + '/lessons.br')
-    check()
-    report(0.8)
-    const lesson = unpack(file)
-    const result = lesson(cut)
-    if (!opening) opened = { food, lesson }
-    return result
+    opened.set(key, lesson)
+    if (opened.size > 3) opened.delete(opened.keys().next().value!)
+    return lesson(cut)
   }
   if (!engine) {
     const Module = await download('engine')

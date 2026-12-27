@@ -19,7 +19,7 @@ import { promisify } from 'node:util'
 import { brotliCompress } from 'node:zlib'
 import { build } from 'vite'
 import { unpackLesson } from '../src/lessonFile.ts'
-import { pack } from '../src/lessonPack.ts'
+import { checksum, pack } from '../src/lessonPack.ts'
 import { foods } from '../src/produce.ts'
 
 process.env.UV_THREADPOOL_SIZE = String(availableParallelism())
@@ -111,6 +111,7 @@ await build({
 })
 copyFileSync(here('../.engine/ready.cjs'), out + '/engine/ready.js')
 const compress = promisify(brotliCompress)
+const checksums = {}
 await Promise.all(
   foods.map(async (f) => {
     const lessons = {}
@@ -125,13 +126,15 @@ await Promise.all(
       writeFileSync(out + '/opening.br', await compress(pack({ [cut]: lessons[cut] })))
       delete lessons[cut]
     }
-    writeFileSync(out + '/foods/' + f.id + '/lessons.br', await compress(pack(lessons)))
+    const bytes = pack(lessons)
+    checksums[f.id] = checksum(bytes)
+    writeFileSync(out + '/foods/' + f.id + '/lessons.br', await compress(bytes))
   }),
 )
 // The developer tools only follow literal paths.
 writeFileSync(
   out + '/packages.js',
-  'module.exports = {\n' +
+  `exports.checksums = ${JSON.stringify(checksums)}\nexports.packages = {\n` +
     packages
       .map((root) => `  '${root}': function () { return require.async('./${root}/ready.js') },\n`)
       .join('') +

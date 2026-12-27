@@ -188,6 +188,13 @@ export function pack(lessons: Record<string, Lesson>): Uint8Array {
   return Uint8Array.from(bytes)
 }
 
+// FNV-1a over the uncompressed pack. Check the same bytes at build time and on local reads.
+export function checksum(bytes: Uint8Array) {
+  let hash = 0x811c9dc5
+  for (let i = 0; i < bytes.length; i++) hash = Math.imul(hash ^ bytes[i], 0x01000193)
+  return hash >>> 0
+}
+
 // Returns a function that builds one of the lessons.
 export function unpack(buffer: ArrayBuffer) {
   const bytes = new Uint8Array(buffer)

@@ -78,6 +78,8 @@ const WXWebAssembly = {
 }
 
 const calls = (window.calls = [])
+// Stand in for persistent user files across client restarts.
+const files = caches.open('wx-files')
 // Files of a package can be read only after the package was downloaded.
 const downloaded = new Set()
 async function readPackaged(path) {
@@ -97,6 +99,7 @@ const windowInfo = () => ({
   statusBarHeight: 20,
 })
 const wx = {
+  env: { USER_DATA_PATH: '/user' },
   canIUse: () => true,
   getSystemInfoSync: () => ({ ...windowInfo(), platform: 'ios', SDKVersion: '3.8.0' }),
   getAccountInfoSync: () => ({
@@ -114,7 +117,19 @@ const wx = {
   setClipboardData: (options) => calls.push(['clipboard', options.data]),
   nextTick: (callback) => Promise.resolve().then(callback),
   getFileSystemManager: () => ({
+    async readFile({ filePath, success, fail }) {
+      calls.push(['read', filePath])
+      const stored = await (await files).match(filePath)
+      if (stored) success({ data: await stored.arrayBuffer() })
+      else fail({ errMsg: 'missing file' })
+    },
+    async writeFile({ filePath, data, fail }) {
+      if (window.full) return fail({ errMsg: 'no space' })
+      await (await files).put(filePath, new Response(data))
+      calls.push(['saved', filePath])
+    },
     readCompressedFile({ filePath, compressionAlgorithm, success, fail }) {
+      calls.push(['decompress', filePath])
       if (compressionAlgorithm !== 'br') throw Error('unknown compression')
       readPackaged(filePath).then((data) => success({ data }), fail)
     },

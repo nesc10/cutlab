@@ -133,6 +133,65 @@ async function run() {
         await count('.banner .tip', tips, 'the tip after the ad event ' + event)
         await count('.banner wx-ad', 1, 'the ad stays in place')
       }
+    const chooseFood = async (name) => {
+      await page.locator('.mobile-select .h5-button').first().click()
+      await page.locator('.drawer .food').filter({ hasText: name }).click()
+      await page.locator('.mobile-select').filter({ hasText: name }).waitFor()
+      await ready()
+    }
+    const loads = () =>
+      page.evaluate(() =>
+        calls.filter(([type]) => ['read', 'package', 'decompress'].includes(type)),
+      )
+    const potato = '/user/cutlab-potato.bin'
+    await chooseFood('土豆')
+    await page.waitForFunction(
+      (path) => calls.some(([t, p]) => t === 'saved' && p === path),
+      potato,
+    )
+    await chooseFood('莲藕')
+    const firstLoads = await loads()
+    await chooseFood('土豆')
+    await chooseFood('胡萝卜')
+    assert.deepEqual(await loads(), firstLoads, 'recent foods and opening stay in memory')
+
+    await page.reload()
+    await ready()
+    await page.evaluate(() => (window.offline = true))
+    await chooseFood('土豆')
+    await page.locator('.mobile-select .h5-button').nth(1).click()
+    await button('切丁').click()
+    await ready()
+    assert.equal(await page.locator('.h5-h1').innerText(), '切丁')
+    assert.deepEqual(
+      await loads(),
+      [
+        ['decompress', '/opening.br'],
+        ['read', potato],
+      ],
+      'a restart needs no subpackage or decompression for the saved form',
+    )
+
+    await page.evaluate(async (path) => {
+      const cache = await caches.open('wx-files')
+      await cache.put(path, new Response('obsolete'))
+    }, potato)
+    await page.goto(address + '?food=potato&cut=dice')
+    await ready()
+    assert.deepEqual(
+      await loads(),
+      [
+        ['read', potato],
+        ['package', './foods/potato/ready.js'],
+        ['decompress', '/foods/potato/lessons.br'],
+      ],
+      'an invalid copy falls back to the current package',
+    )
+    await page.evaluate(() => (window.full = true))
+    await button('半个').click()
+    await page.locator('.mobile-select').filter({ hasText: '土豆·半个' }).waitFor()
+    await ready()
+    assert.deepEqual((await loads()).at(-1), ['decompress', '/foods/potatoHalf/lessons.br'])
     await page.goto(address + '?testVersion=trial')
     await ready()
     assert.equal(await meter.count(), 0, 'no FPS label in trial')
