@@ -126,7 +126,88 @@ const wx = {
   },
   showToast: ({ title }) => calls.push(['toast', title]),
   setClipboardData: (options) => calls.push(['clipboard', options.data]),
+  getNetworkType: ({ success }) => success?.({ networkType: window.networkType ?? '4g' }),
   nextTick: (callback) => Promise.resolve().then(callback),
+  createInterstitialAd({ adUnitId }) {
+    calls.push(['interstitial:create', adUnitId])
+    const errorListeners = new Set()
+    const closeListeners = new Set()
+    const loadListeners = new Set()
+    return {
+      load: () => {
+        calls.push(['interstitial:load', adUnitId])
+        if (window.interstitialFail) {
+          for (const fn of errorListeners) fn({ errCode: 1004 })
+          return Promise.reject({ errCode: 1004 })
+        }
+        for (const fn of loadListeners) fn({})
+        return Promise.resolve()
+      },
+      show: () => {
+        if (window.interstitialFail) {
+          calls.push(['interstitial:error', adUnitId])
+          for (const fn of errorListeners) fn({ errCode: 1004 })
+          return Promise.reject({ errCode: 1004 })
+        }
+        calls.push(['interstitial:show', adUnitId])
+        return Promise.resolve()
+      },
+      destroy: () => {},
+      onLoad: (fn) => loadListeners.add(fn),
+      offLoad: (fn) => loadListeners.delete(fn),
+      onError: (fn) => errorListeners.add(fn),
+      offError: (fn) => errorListeners.delete(fn),
+      onClose: (fn) => closeListeners.add(fn),
+      offClose: (fn) => closeListeners.delete(fn),
+    }
+  },
+  createRewardedVideoAd({ adUnitId }) {
+    calls.push(['rewarded:create', adUnitId])
+    const closeListeners = new Set()
+    const errorListeners = new Set()
+    const loadListeners = new Set()
+    return {
+      load: () => {
+        calls.push(['rewarded:load', adUnitId])
+        if (window.rewardedOutcome === 'error') {
+          for (const fn of errorListeners) fn({ errCode: 1004 })
+          return Promise.reject({ errCode: 1004 })
+        }
+        for (const fn of loadListeners) fn({})
+        return Promise.resolve()
+      },
+      show: () => {
+        calls.push(['rewarded:show', adUnitId])
+        const outcome = window.rewardedOutcome ?? 'ended'
+        if (outcome === 'error') {
+          for (const fn of errorListeners) fn({ errCode: 1004 })
+          return Promise.reject({ errCode: 1004 })
+        }
+        if (outcome === 'retry-ended') {
+          window.rewardedOutcome = 'ended'
+          return Promise.reject({ errCode: 1004 })
+        }
+        setTimeout(() => {
+          calls.push(['rewarded:close', outcome])
+          for (const fn of closeListeners) fn({ isEnded: outcome !== 'dismissed' })
+        }, 0)
+        return Promise.resolve()
+      },
+      destroy: () => {},
+      onLoad: (fn) => loadListeners.add(fn),
+      offLoad: (fn) => loadListeners.delete(fn),
+      onError: (fn) => {
+        calls.push(['rewarded:onError'])
+        errorListeners.add(fn)
+      },
+      offError: (fn) => errorListeners.delete(fn),
+      onClose: (fn) => {
+        calls.push(['rewarded:onClose'])
+        closeListeners.add(fn)
+      },
+      offClose: (fn) => closeListeners.delete(fn),
+    }
+  },
   getFileSystemManager: () => ({
     async readFile({ filePath, success, fail }) {
       calls.push(['read', filePath])
@@ -320,7 +401,15 @@ function update(parent, children) {
       field.placeholder = attr.placeholder
       if (field.value !== attr.value) field.value = attr.value
     } else if (node.tag === 'wx-canvas') element.dataset.type = attr.type
-    else update(element, node.children)
+    else if (node.tag === 'wx-ad' || node.tag === 'wx-ad-custom') {
+      for (const [key, name] of [
+        ['unitId', 'unit-id'],
+        ['adIntervals', 'ad-intervals'],
+      ])
+        if (attr[key] !== undefined && attr[key] !== '')
+          element.setAttribute(name, String(attr[key]))
+        else element.removeAttribute(name)
+    } else update(element, node.children)
     return element
   })
   const same =

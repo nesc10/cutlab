@@ -47,7 +47,17 @@ import { sample } from './timeline.ts'
 import { cutRange, type Manual } from './engine.ts'
 import { useLesson } from './useLesson.ts'
 import { formatRoute, parseRoute, routeModes as modes, type RouteMode as Mode } from './url.ts'
-import { Banner, copyLink, openingQuery, revealChosen, showQuery, thumbnail } from './platform.ts'
+import {
+  Banner,
+  copyLink,
+  labAccess,
+  notifyIngredientSwitch,
+  notifyToast,
+  openingQuery,
+  revealChosen,
+  showQuery,
+  thumbnail,
+} from './platform.ts'
 
 function Icon({
   title,
@@ -148,6 +158,9 @@ export function App({
   const [tab, page] = useState('刀法步骤')
   const [history, setHistory] = useState<Manual[]>([]),
     [cursor, seekHistory] = useState(0)
+  const [labLeft, setLabLeft] = useState<number | null>(() => labAccess?.remaining() ?? null)
+  const [unlocking, setUnlocking] = useState(false)
+  const pendingCut = useRef<(() => void) | null>(null)
   const [manual, setManual] = useState<Manual>({
     angle: 45,
     turn: initial.lab ? 0 : 90,
@@ -193,6 +206,9 @@ export function App({
   useEffect(() => {
     showQuery(formatRoute(food, cut, lab, foods[0]))
   }, [food, cut, lab])
+  useEffect(() => {
+    if (labAccess && visible && lab) setLabLeft(labAccess.remaining())
+  }, [visible, lab])
   useEffect(() => () => clearTimeout(copyTimer.current), [])
   function copy() {
     copyLink?.()
@@ -215,10 +231,16 @@ export function App({
     show(name)
   }
   function resetLab(f: Food) {
+    pendingCut.current = null
     submit({ cuts: [] })
     setHistory([])
     seekHistory(0)
     setManual({ angle: 45, turn: 0, at: initialPosition(f) })
+  }
+  function closeDialog() {
+    if (unlocking) return
+    pendingCut.current = null
+    show('')
   }
   function select(f: Food, c = f.cuts[0], keepLab = false) {
     revealIngredient(f)
@@ -240,8 +262,10 @@ export function App({
       show('')
       return
     }
-    const keepCut = ingredientName(f) === ingredientName(food) && f.cuts.includes(cut)
+    const sameIngredient = ingredientName(f) === ingredientName(food)
+    const keepCut = sameIngredient && f.cuts.includes(cut)
     select(f, keepCut ? cut : f.cuts[0], lab)
+    if (!sameIngredient) notifyIngredientSwitch?.()
   }
   function switchMode(m: Mode) {
     changeMode(m)
@@ -282,7 +306,7 @@ export function App({
     player.clearError()
     setManual(next)
   }
-  function apply(next: Manual[], count: number) {
+  function apply(next: Manual[], count: number, onAccepted?: () => void) {
     jump(total)
     submit({
       cuts: next.slice(0, count),
@@ -302,8 +326,54 @@ export function App({
                 ),
               },
         )
+        onAccepted?.()
       },
     })
+  }
+  function performCut() {
+    const next = [...history.slice(0, cursor), manual]
+    const count = cursor + 1
+    const access = labAccess
+    if (!access) {
+      apply(next, count)
+      return
+    }
+    const left = access.remaining()
+    setLabLeft(left)
+    if (left === null) {
+      apply(next, count)
+      return
+    }
+    if (left > 0) {
+      apply(next, count, () => {
+        access.recordFreeCut()
+        setLabLeft(access.remaining())
+      })
+      return
+    }
+    pendingCut.current = () => apply(next, count)
+    show('解锁自由实验')
+  }
+  async function unlockLab() {
+    if (!labAccess || unlocking) return
+    setUnlocking(true)
+    try {
+      const result = await labAccess.unlockByVideo()
+      if (result === 'unlocked' || result === 'fallback') {
+        const run = pendingCut.current
+        pendingCut.current = null
+        setLabLeft(null)
+        show('')
+        notifyToast?.(
+          result === 'unlocked' ? '已解锁今日无限试切' : '暂无可播放视频，已为你解锁今日试切',
+        )
+        run?.()
+      } else {
+        notifyToast?.('完整观看视频后才能解锁今日无限试切')
+      }
+    } finally {
+      setUnlocking(false)
+    }
   }
   const range = useMemo(
     () => (lab && l ? cutRange(l, manual.angle, manual.turn, food.length) : null),
@@ -642,13 +712,16 @@ export function App({
       ) : (
         <p>与上个落点相距 {Math.abs(pitch ?? 0).toFixed(1)} mm。垂直横切时可用此距离控制片厚。</p>
       )}
-      <button
-        className="primary"
-        disabled={busy || !!missed || !l}
-        onClick={() => apply([...history.slice(0, cursor), manual], cursor + 1)}
-      >
+      <button className="primary" disabled={busy || !!missed || !l} onClick={performCut}>
         执行切割 <ArrowRight />
       </button>
+      {labAccess && labLeft !== null && (
+        <small className="lab-quota">
+          {labLeft > 0
+            ? `今日还可免费试切 ${labLeft} 刀`
+            : '今日 2 次免费试切已用完，观看视频可解锁今日无限试切'}
+        </small>
+      )}
       <div className="undo">
         <button disabled={!cursor || busy} onClick={() => apply(history, cursor - 1)}>
           <Undo2 />
@@ -1134,15 +1207,22 @@ export function App({
       </main>
       <dialog
         ref={panel}
-        onCancel={() => show('')}
+        onCancel={(e) => {
+          if (unlocking) {
+            e?.preventDefault?.()
+            return
+          }
+          pendingCut.current = null
+          show('')
+        }}
         onClick={(e) => {
-          if (e.target === panel.current) show('')
+          if (e.target === panel.current) closeDialog()
         }}
       >
         <article>
           <header>
-            {dialog}
-            <Icon title="关闭" action={() => show('')}>
+            {dialog === '解锁自由实验' ? '解锁今日无限试切' : dialog}
+            <Icon title="关闭" action={closeDialog}>
               <X />
             </Icon>
           </header>
@@ -1191,6 +1271,18 @@ export function App({
                 {!matches.length && <p className="empty">没有匹配的刀法</p>}
               </div>
             </>
+          ) : dialog === '解锁自由实验' ? (
+            <div className="unlock">
+              <p>今日 2 次免费试切已用完。完整观看一段视频广告，即可解锁今天无限次自由实验。</p>
+              <div className="unlock-actions">
+                <button className="primary" disabled={unlocking} onClick={unlockLab}>
+                  {unlocking ? '正在加载视频…' : '观看视频解锁'}
+                </button>
+                <button className="secondary" disabled={unlocking} onClick={closeDialog}>
+                  暂不解锁
+                </button>
+              </div>
+            </div>
           ) : null}
         </article>
       </dialog>

@@ -45,6 +45,16 @@ export const thumbnail = (id: string) => import.meta.env.BASE_URL + 'produce/' +
 
 // The website carries no advertising.
 export const Banner = ({ children }: { children: ReactNode }) => children
+export const notifyIngredientSwitch: (() => void) | undefined = undefined
+export const notifyToast: ((title: string) => void) | undefined = undefined
+
+export type LabUnlockResult = 'unlocked' | 'dismissed' | 'fallback'
+export interface LabAccess {
+  remaining: () => number | null
+  recordFreeCut: () => void
+  unlockByVideo: () => Promise<LabUnlockResult>
+}
+export const labAccess: LabAccess | undefined = undefined
 
 export function revealChosen(list: HTMLElement | null, block: ScrollLogicalPosition) {
   list?.querySelector('.food.chosen')?.scrollIntoView({ block })

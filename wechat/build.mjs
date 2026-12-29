@@ -82,9 +82,28 @@ execFileSync(here('node_modules/.bin/taro'), ['build', '--type', 'weapp'], {
   env: { ...process.env, NODE_ENV: 'production' },
 })
 
-// Every food has a package of its own, downloaded when it is first chosen. The opening lesson is in
-// the main package, so the first scene needs no download.
-const packages = ['engine', ...foods.map((f) => 'foods/' + f.id)]
+// Group food forms by category into a few balanced subpackages so switching between related foods
+// needs no extra download, and preload the most-used groups plus the lab engine on startup.
+const groupOf = {
+  根茎类: 'foods/roots',
+  瓜果类: 'foods/gourds',
+  叶菜类: 'foods/leafy',
+  茎豆类: 'foods/stems',
+  菌菇类: 'foods/stems',
+  肉类: 'foods/meatAlliums',
+  葱蒜类: 'foods/meatAlliums',
+}
+const foodPackages = Object.fromEntries(
+  foods.map((f) => {
+    const group = groupOf[f.category]
+    assert.ok(group, 'Missing subpackage group for category: ' + f.category)
+    return [f.id, group]
+  }),
+)
+const foodGroups = [...new Set(Object.values(foodPackages))]
+const packages = ['engine', ...foodGroups]
+const preloadPackages = ['engine', 'foods/roots', 'foods/meatAlliums']
+const warmPackages = foodGroups.filter((root) => !preloadPackages.includes(root))
 for (const root of packages) {
   mkdirSync(out + '/' + root, { recursive: true })
   if (root !== 'engine') writeFileSync(out + '/' + root + '/ready.js', '')
@@ -128,13 +147,16 @@ await Promise.all(
     }
     const bytes = pack(lessons)
     checksums[f.id] = checksum(bytes)
-    writeFileSync(out + '/foods/' + f.id + '/lessons.br', await compress(bytes))
+    writeFileSync(out + '/' + foodPackages[f.id] + '/' + f.id + '.br', await compress(bytes))
   }),
 )
 // The developer tools only follow literal paths.
 writeFileSync(
   out + '/packages.js',
-  `exports.checksums = ${JSON.stringify(checksums)}\nexports.packages = {\n` +
+  `exports.checksums = ${JSON.stringify(checksums)}\n` +
+    `exports.foodPackages = ${JSON.stringify(foodPackages)}\n` +
+    `exports.warmPackages = ${JSON.stringify(warmPackages)}\n` +
+    `exports.packages = {\n` +
     packages
       .map((root) => `  '${root}': function () { return require.async('./${root}/ready.js') },\n`)
       .join('') +
@@ -148,6 +170,12 @@ if (existsSync(here('appid.txt'))) {
 }
 const app = JSON.parse(readFileSync(out + '/app.json', 'utf8'))
 app.subPackages = packages.map((root) => ({ root, pages: ['index'] }))
+app.preloadRule = {
+  'pages/index/index': {
+    network: 'all',
+    packages: preloadPackages,
+  },
+}
 writeFileSync(out + '/app.json', JSON.stringify(app))
 
 const files = readdirSync(out, { recursive: true, withFileTypes: true })
@@ -177,6 +205,7 @@ for (const file of files) {
   sizes[root] = (sizes[root] ?? 0) + statSync(file).size
 }
 const total = Object.values(sizes).reduce((a, b) => a + b)
+const preloadSize = preloadPackages.reduce((sum, root) => sum + (sizes[root] ?? 0), 0)
 const [largest] = Object.entries(sizes).sort((a, b) => b[1] - a[1])
 console.log(
   'WeChat:',
@@ -185,8 +214,11 @@ console.log(
   total,
   'bytes, main',
   sizes.main,
+  'preload',
+  preloadSize,
   'largest',
   ...largest,
 )
 assert.ok(largest[1] <= 2 * 1024 ** 2, 'A package may not exceed 2 MB')
+assert.ok(preloadSize <= 2 * 1024 ** 2, 'Preloaded packages may not exceed 2 MB')
 assert.ok(total <= 30 * 1024 ** 2, 'All packages may not exceed 30 MB')

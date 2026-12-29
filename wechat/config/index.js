@@ -22,8 +22,11 @@ module.exports = {
   framework: 'react',
   defineConstants: {
     THEME_GREEN: JSON.stringify(green),
-    // The banner's ad unit id from the WeChat console. The banner is left out while this is empty.
+    // Ad unit ids from the WeChat console. Each placement stays disabled while its id is empty.
     BANNER_UNIT: JSON.stringify(process.env.BANNER_UNIT ?? ''),
+    TEMPLATE_UNIT: JSON.stringify(process.env.TEMPLATE_UNIT ?? ''),
+    INTERSTITIAL_UNIT: JSON.stringify(process.env.INTERSTITIAL_UNIT ?? ''),
+    REWARDED_UNIT: JSON.stringify(process.env.REWARDED_UNIT ?? ''),
   },
   compiler: { type: 'webpack5', prebundle: { enable: false } },
   cache: { enable: false },

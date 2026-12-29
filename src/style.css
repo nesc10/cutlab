@@ -1052,6 +1052,28 @@ article > header {
   border-radius: 11px;
   width: 100%;
 }
+.lab-quota {
+  margin: 8px 0 4px;
+  text-align: center;
+  line-height: 1.5;
+}
+.unlock-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 18px;
+}
+.secondary {
+  height: 42px;
+  border-radius: 11px;
+  width: 100%;
+  color: var(--muted);
+  background: #f4f6f2;
+}
+.secondary:hover {
+  background: #e9ece7;
+  color: #4e5a51;
+}
 .undo button {
   border: 0;
 }

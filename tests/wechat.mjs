@@ -19,6 +19,9 @@ const scripts = readdirSync(built, { recursive: true })
     (f) =>
       `define(${JSON.stringify(f)}, function (${hidden}) {\n${readFileSync(built + f, 'utf8')}\n});`,
   )
+const builtCode = scripts.join('\n')
+const hasInterstitial = builtCode.includes('createInterstitialAd')
+const hasRewarded = builtCode.includes('createRewardedVideoAd')
 const types = {
   '.js': 'text/javascript',
   '.css': 'text/css',
@@ -62,6 +65,11 @@ async function run() {
   const context = await browser.newContext({
     viewport: { width: 390, height: 844 },
     deviceScaleFactor: 2,
+  })
+  await context.addInitScript(() => {
+    const realNow = Date.now.bind(Date)
+    window.__clockOffset = 0
+    Date.now = () => realNow() + window.__clockOffset
   })
   page = await context.newPage()
   page.setDefaultTimeout(20000)
@@ -120,9 +128,25 @@ async function run() {
     assert.ok(Math.abs(nav.x + nav.width / 2 - 390 / 2) < 1, 'the header tabs are centred')
     await count('.banner .tip', 1, 'the tip fills the banner space without an ad')
     await page.screenshot({ path: dir + '/home.png' })
-    // Only a build with BANNER_UNIT has an ad. WeChat's events are sent by hand here.
+    // Only a build with BANNER_UNIT or TEMPLATE_UNIT renders an ad. Events are dispatched by hand.
     const ad = page.locator('.banner wx-ad')
-    if (await ad.count())
+    const customAd = page.locator('.banner wx-ad-custom')
+    if (await customAd.count()) {
+      assert.equal(await ad.count(), 0, 'template ad replaces the standard banner')
+      for (const [event, tips] of [
+        ['load', 0],
+        ['error', 1],
+      ]) {
+        await customAd.dispatchEvent(event)
+        await count('.banner .tip', tips, 'the tip after the template ad event ' + event)
+        await count('.banner wx-ad-custom', 1, 'the template ad stays in place')
+      }
+    } else if (await ad.count()) {
+      assert.equal(
+        await ad.getAttribute('ad-intervals'),
+        '30',
+        'banner auto-refresh interval is 30 seconds',
+      )
       for (const [event, tips] of [
         ['load', 0],
         ['close', 1],
@@ -133,6 +157,7 @@ async function run() {
         await count('.banner .tip', tips, 'the tip after the ad event ' + event)
         await count('.banner wx-ad', 1, 'the ad stays in place')
       }
+    }
     const library = () => page.locator('.mobile-select .h5-button').first().click()
     const favorite = (name) =>
       page.locator('.food-row').filter({ hasText: name }).locator('.favorite')
@@ -183,13 +208,30 @@ async function run() {
       page.evaluate(() =>
         calls.filter(([type]) => ['read', 'package', 'decompress'].includes(type)),
       )
+    const builtApp = JSON.parse(readFileSync(built + 'app.json', 'utf8'))
+    assert.equal(
+      builtApp.subPackages.length,
+      6,
+      'foods are grouped into five subpackages plus engine',
+    )
+    assert.deepEqual(builtApp.preloadRule?.['pages/index/index'], {
+      network: 'all',
+      packages: ['engine', 'foods/roots', 'foods/meatAlliums'],
+    })
     const potato = '/user/cutlab-potato.bin'
     await chooseFood('土豆')
     await page.waitForFunction(
       (path) => calls.some(([t, p]) => t === 'saved' && p === path),
       potato,
     )
+    const rootDownloads = await page.evaluate(() => calls.filter(([t]) => t === 'package'))
+    assert.deepEqual(rootDownloads, [['package', './foods/roots/ready.js']])
     await chooseFood('莲藕')
+    assert.deepEqual(
+      await page.evaluate(() => calls.filter(([t]) => t === 'package')),
+      rootDownloads,
+      'foods in the same grouped subpackage share one download',
+    )
     const firstLoads = await loads()
     await chooseFood('土豆')
     await chooseFood('胡萝卜')
@@ -227,16 +269,16 @@ async function run() {
       await loads(),
       [
         ['read', potato],
-        ['package', './foods/potato/ready.js'],
-        ['decompress', '/foods/potato/lessons.br'],
+        ['package', './foods/roots/ready.js'],
+        ['decompress', '/foods/roots/potato.br'],
       ],
-      'an invalid copy falls back to the current package',
+      'an invalid copy falls back to the current grouped package',
     )
     await page.evaluate(() => (window.full = true))
     await button('半个').click()
     await page.locator('.mobile-select').filter({ hasText: '土豆·半个' }).waitFor()
     await ready()
-    assert.deepEqual((await loads()).at(-1), ['decompress', '/foods/potatoHalf/lessons.br'])
+    assert.deepEqual((await loads()).at(-1), ['decompress', '/foods/roots/potatoHalf.br'])
     await page.goto(address + '?testVersion=trial')
     await ready()
     assert.equal(await meter.count(), 0, 'no FPS label in trial')
@@ -356,6 +398,173 @@ async function run() {
     await page.locator('.lab').waitFor()
     assert.match(await page.locator('.mobile-select').innerText(), /南瓜·整个/)
     await button('刀工课堂').click()
+    await ready()
+
+    // Interstitial ad throttling: launch delay, switch cadence, form toggles, cooldown, errors & cap.
+    await page.goto(address)
+    await ready()
+    const adCalls = (type) => page.evaluate((t) => calls.filter(([k]) => k === t).length, type)
+    if (hasInterstitial) {
+      // Three ingredient switches before the 30s launch delay must not show an interstitial.
+      for (const name of ['土豆', '莲藕', '黄瓜']) await chooseFood(name)
+      assert.equal(await adCalls('interstitial:show'), 0, 'no interstitial before launch delay')
+      // After 30s, toggling forms on the same ingredient must not count as switching ingredients.
+      await page.evaluate(() => (window.__clockOffset += 35_000))
+      for (const form of ['半根', '整根', '半根']) {
+        await button(form).click()
+        await ready()
+      }
+      assert.equal(
+        await adCalls('interstitial:show'),
+        0,
+        'form toggles do not trigger interstitial',
+      )
+      // Next 3 genuine ingredient switches (total 6) trigger the first interstitial.
+      for (const name of ['土豆', '莲藕', '胡萝卜']) await chooseFood(name)
+      await page.waitForFunction(
+        () => calls.filter(([k]) => k === 'interstitial:show').length === 1,
+      )
+      assert.equal(await adCalls('interstitial:create'), 1, 'single interstitial instance')
+      // Three more switches during the 3-minute cooldown must not trigger another show.
+      for (const name of ['土豆', '莲藕', '黄瓜']) await chooseFood(name)
+      await page.waitForTimeout(80)
+      assert.equal(await adCalls('interstitial:show'), 1, 'cooldown blocks immediate repeat')
+      // After cooldown, a failed show must not throw or consume the session cap.
+      await page.evaluate(() => {
+        window.__clockOffset += 185_000
+        window.interstitialFail = true
+      })
+      for (const name of ['土豆', '莲藕', '胡萝卜']) await chooseFood(name)
+      await page.waitForFunction(
+        () => calls.filter(([k]) => k === 'interstitial:error').length === 1,
+      )
+      assert.equal(await adCalls('interstitial:show'), 1, 'failed show does not count toward cap')
+      // Recovering allows the second (final) interstitial in this session.
+      await page.evaluate(() => (window.interstitialFail = false))
+      for (const name of ['土豆', '莲藕', '黄瓜']) await chooseFood(name)
+      await page.waitForFunction(
+        () => calls.filter(([k]) => k === 'interstitial:show').length === 2,
+      )
+      // Even after another cooldown, the session cap of 2 prevents a third show.
+      await page.evaluate(() => (window.__clockOffset += 185_000))
+      for (const name of ['土豆', '莲藕', '胡萝卜']) await chooseFood(name)
+      await page.waitForTimeout(80)
+      assert.equal(await adCalls('interstitial:show'), 2, 'session cap stops at 2 interstitials')
+      assert.equal(await adCalls('interstitial:create'), 1, 'interstitial singleton reused')
+    } else {
+      assert.equal(await adCalls('interstitial:create'), 0, 'no interstitial without unit id')
+    }
+
+    // Rewarded video ad gating in lab mode (or completely ungated when REWARDED_UNIT is empty).
+    await page.evaluate(() => {
+      localStorage.removeItem('cutlab.labTrial')
+      localStorage.removeItem('cutlab.labUnlockDay')
+    })
+    await page.goto(address + '?lab=1')
+    await page.locator('.lab').waitFor()
+    await settled()
+    if (hasRewarded) {
+      assert.equal(await page.locator('.lab-quota').innerText(), '今日还可免费试切 2 刀')
+      await page.locator('.lab .primary').click()
+      await settled()
+      assert.match(await page.locator('.lab').innerText(), /已执行 1 刀/)
+      assert.equal(await page.locator('.lab-quota').innerText(), '今日还可免费试切 1 刀')
+      await page.locator('.lab .primary').click()
+      await settled()
+      assert.match(await page.locator('.lab').innerText(), /已执行 2 刀/)
+      assert.equal(
+        await page.locator('.lab-quota').innerText(),
+        '今日 2 次免费试切已用完，观看视频可解锁今日无限试切',
+      )
+      // Undo and redo stay ungated even after free cuts are spent.
+      await button('撤销').click()
+      await settled()
+      assert.match(await page.locator('.lab').innerText(), /已执行 1 刀/)
+      await button('重做').click()
+      await settled()
+      assert.match(await page.locator('.lab').innerText(), /已执行 2 刀/)
+      assert.equal(await page.locator('.h5-dialog').count(), 0)
+      // Third cut opens the unlock dialog; cancelling leaves it at 2 cuts.
+      await page.locator('.lab .primary').click()
+      await count('.h5-dialog', 1, 'third cut opens unlock dialog')
+      assert.match(await page.locator('.h5-dialog').innerText(), /解锁今日无限试切/)
+      await button('暂不解锁').click()
+      await count('.h5-dialog', 0, 'secondary button closes unlock dialog')
+      assert.match(await page.locator('.lab').innerText(), /已执行 2 刀/)
+      // Dismissing the video early does not unlock and warns via toast.
+      await page.locator('.lab .primary').click()
+      await count('.h5-dialog', 1, 'unlock dialog reopens on next cut attempt')
+      await page.evaluate(() => (window.rewardedOutcome = 'dismissed'))
+      await button('观看视频解锁').click()
+      await page.waitForFunction(() =>
+        calls.some(([k, v]) => k === 'toast' && v === '完整观看视频后才能解锁今日无限试切'),
+      )
+      await count('.h5-dialog', 1, 'dialog stays open after early dismissal')
+      assert.match(await page.locator('.lab').innerText(), /已执行 2 刀/)
+      // Watching to completion (including load retry) unlocks and runs the pending 3rd cut.
+      await page.evaluate(() => (window.rewardedOutcome = 'retry-ended'))
+      await button('观看视频解锁').click()
+      await count('.h5-dialog', 0, 'dialog closes after video completes')
+      await settled()
+      await page.waitForFunction(() =>
+        calls.some(([k, v]) => k === 'toast' && v === '已解锁今日无限试切'),
+      )
+      assert.match(await page.locator('.lab').innerText(), /已执行 3 刀/)
+      assert.equal(await page.locator('.lab-quota').count(), 0, 'quota hint hides once unlocked')
+      assert.equal(await adCalls('rewarded:create'), 1, 'single rewarded video instance')
+      assert.equal(await adCalls('rewarded:onClose'), 1, 'no duplicate onClose listeners')
+      assert.equal(await adCalls('rewarded:onError'), 1, 'no duplicate onError listeners')
+      assert.equal(await adCalls('rewarded:load'), 1, 'retried load after initial show rejection')
+      // Daily unlock persists across reload.
+      await page.reload()
+      await page.locator('.lab').waitFor()
+      await settled()
+      assert.equal(await page.locator('.lab-quota').count(), 0, 'daily unlock survives reload')
+      await page.locator('.lab .primary').click()
+      await settled()
+      assert.match(await page.locator('.lab').innerText(), /已执行 1 刀/)
+      assert.equal(await page.locator('.h5-dialog').count(), 0)
+      // When ad fill fails completely, fallback unlocks today so users are never dead-ended.
+      await page.evaluate(() => {
+        const now = new Date(Date.now())
+        const day = [
+          now.getFullYear(),
+          String(now.getMonth() + 1).padStart(2, '0'),
+          String(now.getDate()).padStart(2, '0'),
+        ].join('-')
+        localStorage.removeItem('cutlab.labUnlockDay')
+        localStorage.setItem('cutlab.labTrial', JSON.stringify({ day, used: 2 }))
+      })
+      await page.reload()
+      await page.locator('.lab').waitFor()
+      await settled()
+      assert.equal(
+        await page.locator('.lab-quota').innerText(),
+        '今日 2 次免费试切已用完，观看视频可解锁今日无限试切',
+      )
+      await page.evaluate(() => (window.rewardedOutcome = 'error'))
+      await page.locator('.lab .primary').click()
+      await count('.h5-dialog', 1, 'dialog opens when trial exhausted')
+      await button('观看视频解锁').click()
+      await count('.h5-dialog', 0, 'dialog closes on ad error fallback')
+      await settled()
+      await page.waitForFunction(() =>
+        calls.some(([k, v]) => k === 'toast' && v === '暂无可播放视频，已为你解锁今日试切'),
+      )
+      assert.equal(await adCalls('rewarded:load'), 1, 'attempted reload before fallback unlock')
+      assert.match(await page.locator('.lab').innerText(), /已执行 1 刀/)
+      assert.equal(await page.locator('.lab-quota').count(), 0)
+    } else {
+      assert.equal(await page.locator('.lab-quota').count(), 0, 'no quota hint without unit id')
+      for (let i = 0; i < 3; i++) {
+        await page.locator('.lab .primary').click()
+        await settled()
+      }
+      assert.match(await page.locator('.lab').innerText(), /已执行 3 刀/)
+      assert.equal(await page.locator('.h5-dialog').count(), 0, 'lab stays ungated without unit id')
+      assert.equal(await adCalls('rewarded:create'), 0, 'no rewarded ad without unit id')
+    }
+    await page.goto(address)
     await ready()
   }
   const lessons = foods
