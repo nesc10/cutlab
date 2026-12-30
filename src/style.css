@@ -368,35 +368,8 @@ article > header {
   color: var(--green);
   background: var(--soft);
 }
-.food-row {
-  position: relative;
-}
-.food-row .food {
-  padding-right: 46px;
-}
-.favorite {
-  position: absolute;
-  right: 1px;
-  top: 0;
-  bottom: 3px;
-  width: 44px;
-  color: #849088;
-}
-.favorite[aria-pressed='true'] {
-  color: var(--green);
-}
-/* Leave room for the star in the narrow sidebar. */
 .left .favorite-filter {
-  padding-inline: 2px;
-}
-.left .food-row .food {
-  padding-left: 6px;
-  gap: 6px;
-}
-.left .food-row .food i {
-  position: absolute;
-  top: 4px;
-  left: 4px;
+  padding-inline: 4px;
 }
 .scene {
   position: relative;
@@ -985,22 +958,32 @@ article > header {
 .tip {
   background: #f6f6ed;
   align-items: flex-start;
+  justify-content: flex-start;
   text-align: left;
   border-radius: 12px;
   width: 100%;
-  padding: 15px 10px 14px 13px;
-  gap: 8px;
+  padding: 14px;
+  gap: 10px;
   color: #715e35;
   font-size: 13px;
   font-weight: 600;
 }
+.tip > span {
+  display: block;
+  flex: 1;
+  min-width: 0;
+  line-height: 19px;
+}
 .tip small {
   color: #8c805f;
   margin-top: 5px;
-  line-height: 1.7;
+  line-height: 1.65;
 }
 .tip svg:first-child {
   color: #ac8436;
+}
+.tip svg:last-child {
+  align-self: center;
 }
 .live {
   margin-bottom: 14px;
@@ -1265,7 +1248,7 @@ dialog .chips .empty {
     padding: 0 15px;
   }
   .top-right {
-    gap: 0;
+    gap: 4px;
   }
   .brand {
     font-size: 19px;
@@ -1586,6 +1569,7 @@ dialog .chips .empty {
     font-size: 12px;
     padding: 6px 9px;
     white-space: normal;
+    text-align: center;
     width: max-content;
     max-width: 95%;
   }

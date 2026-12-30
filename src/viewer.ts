@@ -54,7 +54,7 @@ function measure(p: Piece, rotation: number) {
   }
 }
 function layout(l: Lesson) {
-  const half = l.strokes.length === 1 && l.strokes[0].angle === 0
+  const half = l.strokes.length === 1 && l.strokes[0].angle === 0 && l.results.length === 2
   const planks = l.strokes.length > 1 && l.strokes.every((s) => s.angle === 0)
   const rotations = new Map<number, number>()
   const items = l.results.map((id, index) => {
@@ -148,11 +148,13 @@ export async function createViewer(container: HTMLElement) {
   const wood = board(),
     blade = cleaver(),
     food = new T.Group(),
-    guidance = new T.Group()
+    guidance = new T.Group(),
+    tiltGroup = new T.Group()
+  blade.rotation.order = 'YXZ'
   scene.add(ambient, sun, fill, wood, blade, food, guidance)
   const green = 0x14845b
   const plane = add(
-    guidance,
+    tiltGroup,
     new T.PlaneGeometry(110, 60),
     new T.MeshBasicMaterial({
       color: green,
@@ -173,7 +175,8 @@ export async function createViewer(container: HTMLElement) {
     new V(55, 60, 0),
     new V(55, 0.5, 0),
   ])
-  guidance.add(plane, trace, trajectory, border)
+  tiltGroup.add(plane, trajectory, border)
+  guidance.add(trace, tiltGroup)
   const rollGroup = new T.Group()
   const arc = Array.from(
     { length: 30 },
@@ -357,30 +360,48 @@ export async function createViewer(container: HTMLElement) {
     const move = smooth(t / 0.25)
     const angle = (s?.angle ?? 90) * deg
     const at = s?.at ?? 0
-    const thin = ['napa', 'bok', 'spinach', 'napaHalf', 'shanghaiLeaf', 'cabbageLeaf'].includes(
-      f.id,
-    )
+    const thin = [
+      'napa',
+      'bok',
+      'spinach',
+      'napaHalf',
+      'shanghaiLeaf',
+      'cabbageLeaf',
+      'squid',
+      'shrimp',
+    ].includes(f.id)
     const gourd = f.id.startsWith('winter') || f.id.startsWith('pumpkin')
+    const stockHeight = Math.max(
+      ...(s?.before ?? [0]).map(
+        (id) => bounds(pieces[id], rr).floor + bounds(pieces[id], rr + Math.PI).floor,
+      ),
+    )
     const height = gourd
-      ? Math.max(
-          ...(s?.before ?? [0]).map(
-            (id) => bounds(pieces[id], rr).floor + bounds(pieces[id], rr + Math.PI).floor,
-          ),
-        ) + 28
+      ? stockHeight + 28
       : f.meat
-        ? f.meat.thickness + 25
+        ? stockHeight + 25
         : thin
-          ? pieces[0].box.max[1] - pieces[0].box.min[1] + 30
+          ? stockHeight + 30
           : f.diameter + 14
+    const bevel = (s?.tilt ?? 90) * deg
+    const leanSign = angle === 0 ? -1 : 1
+    const span = height / Math.sin(bevel)
     const root = s?.rootStop ?? 0
     const point = new V(angle === 0 ? root / 2 : at, 0, angle === 0 ? at : 0)
     guidance.position.copy(point)
     guidance.rotation.y = -angle
+    tiltGroup.rotation.x = leanSign * (Math.PI / 2 - bevel)
     plane.visible = border.visible = g.切割面 && !split && (!prior || t >= 0.24)
-    guidance.scale.x = gourd ? 1.48 : angle === 0 ? Math.max(1, (f.length - root) / 110) : 1
-    plane.scale.y = height / 60
-    plane.position.y = height / 2
-    border.scale.y = height / 60
+    guidance.scale.x = gourd
+      ? 1.48
+      : angle === 0
+        ? Math.max(1, (f.length - root) / 110)
+        : f.id === 'squid'
+          ? 1.32
+          : 1
+    plane.scale.y = span / 60
+    plane.position.y = span / 2
+    border.scale.y = span / 60
     trace.visible = g.落刀位置
     trajectory.visible = g.运动轨迹
     const from = prior
@@ -392,8 +413,19 @@ export async function createViewer(container: HTMLElement) {
           from.angle === 0 ? from.at : 0,
         ).lerp(point, transition)
       : point.clone()
-    const tilt = from ? T.MathUtils.lerp(from.angle * deg, angle, transition) : angle
-    blade.rotation.y = -tilt
+    const signedLean = (ang: number, bev: number) => (ang === 0 ? -1 : 1) * (Math.PI / 2 - bev)
+    const bladeUp = (ang: number, bev: number) =>
+      ang === 0
+        ? new V(0, Math.sin(bev), -Math.cos(bev))
+        : new V(-Math.sin(ang) * Math.cos(bev), Math.sin(bev), Math.cos(ang) * Math.cos(bev))
+    const handleShift = (ang: number) =>
+      ang === 0 || gourd || f.id === 'squid' ? 0 : gaps[i]?.lanes.size ? -6 : -32
+    const yaw = from ? T.MathUtils.lerp(from.angle * deg, angle, transition) : angle
+    const prevBevel = (from?.tilt ?? 90) * deg
+    const targetLean = signedLean(angle, bevel)
+    const prevLean = from ? signedLean(from.angle * deg, prevBevel) : targetLean
+    blade.rotation.y = -yaw
+    blade.rotation.x = T.MathUtils.lerp(prevLean, targetLean, transition)
     blade.scale.x = gourd
       ? 1.06
       : angle === 0
@@ -401,14 +433,18 @@ export async function createViewer(container: HTMLElement) {
           ? (f.length - root) / 174
           : Math.max(1, f.length / 165)
         : 1
+    const yTarget = height * (1 - state.down) + (s?.clearance ?? 0) * state.down + 0.05
+    const targetLift = bladeUp(angle, bevel).multiplyScalar(yTarget / Math.sin(bevel))
+    const prevLift = from
+      ? bladeUp(from.angle * deg, prevBevel).multiplyScalar(yTarget / Math.sin(prevBevel))
+      : targetLift
+    const shift = from
+      ? T.MathUtils.lerp(handleShift(from.angle * deg), handleShift(angle), transition)
+      : handleShift(angle)
     blade.position
       .copy(mid)
-      .add(
-        new V(Math.cos(tilt), 0, Math.sin(tilt)).multiplyScalar(
-          angle === 0 || gourd ? 0 : gaps[i]?.lanes.size ? -6 : -32,
-        ),
-      )
-    blade.position.y = height * (1 - state.down) + (s?.clearance ?? 0) * state.down + 0.05
+      .add(new V(Math.cos(yaw), 0, Math.sin(yaw)).multiplyScalar(shift))
+      .add(prevLift.clone().lerp(targetLift, transition))
     blade.position.y += (1 - entry) * 280
     const turn = (s?.roll ?? 0) - (prior?.roll ?? 0)
     rollGroup.visible = display && g.滚动箭头 && !!turn && t < 0.34
@@ -417,12 +453,15 @@ export async function createViewer(container: HTMLElement) {
     axes.visible = display && g.局部坐标
     axes.position.set(0, f.diameter / 2, 0)
     axes.rotation.x = rr
-    grain.visible = !!f.meat && f.id !== 'salmon' && g.肌纤维方向 && display && ready
+    grain.visible = !!f.meat && f.category === '肉类' && g.肌纤维方向 && display && ready
     const side = grain.visible && angle !== 0 ? -53 : 53
     label.classList.toggle('far', side < 0)
     anchor.copy(point).add(new V(side * Math.cos(angle), 4, side * Math.sin(angle)))
     const info = []
-    if (g.刀刃夹角) info.push(Math.round(angle / deg) + '°')
+    if (g.刀刃夹角) {
+      info.push(Math.round(angle / deg) + '°')
+      if (s?.tilt && s.tilt !== 90) info.push('刀身 ' + s.tilt + '°')
+    }
     if (g.旋转角度 && turn && t < 0.34) info.push('滚动 ' + turn + '°')
     if (g.进刀距离 && s?.pitch) info.push(s.pitch.toFixed(1) + ' mm')
     label.textContent = guidance.visible ? info.join(' · ') : ''

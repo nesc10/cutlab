@@ -100,6 +100,16 @@ for (const food of foods)
         if (cut === 'scallion')
           assert.ok(strokes.slice(1).every((s) => s.pitch === 3 && s.angle === 90))
       }
+      if (food.id === 'squidTube' && cut === 'squidRings') {
+        assert.equal(pieces[0].genus, 0)
+        assert.equal(waste.length, 1)
+        assert.equal(results.length, 11)
+        assert.ok(strokes.slice(1).every((s) => s.angle === 90 && s.pitch === 10))
+        for (const id of results) {
+          assert.equal(pieces[id].genus, 1)
+          assert.ok(Math.abs(pieces[id].box.max[0] - pieces[id].box.min[0] - 10) < 0.001)
+        }
+      }
       assert.ok(strokes.length > 0)
       assert.equal(pieces[0].skinEnd - pieces[0].skinStart, pieces[0].indices.length)
       const sum = [...results, ...waste].reduce((s, i) => s + pieces[i].volume, 0)
@@ -108,8 +118,10 @@ for (const food of foods)
       for (const s of strokes) {
         const [x, y, z] = s.normal,
           angle = s.angle * deg,
-          roll = s.roll * deg
-        assert.ok(Math.abs(y * Math.cos(roll) - z * Math.sin(roll)) < 1e-8)
+          roll = s.roll * deg,
+          tilt = (s.tilt ?? 90) * deg
+        assert.ok(Math.abs(Math.hypot(x, y, z) - 1) < 1e-8)
+        assert.ok(Math.abs(y * Math.cos(roll) - z * Math.sin(roll) - Math.cos(tilt)) < 1e-8)
         assert.ok(
           Math.abs(
             x * Math.cos(angle) + (z * Math.cos(roll) + y * Math.sin(roll)) * Math.sin(angle),

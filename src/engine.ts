@@ -17,6 +17,7 @@ export type Action = {
   at: number
   label: string
   tip: string
+  tilt?: number
   pitch?: number
   clearance?: number
   rootStop?: number
@@ -45,15 +46,23 @@ export type Lesson = {
   waste: number[]
 }
 export type Manual = { angle: number; turn: number; at: number }
-export function plane(angle: number, roll: number, at: number) {
+export function plane(angle: number, roll: number, at: number, tilt = 90, floor = 0) {
   const a = angle * deg,
-    b = roll * deg
+    b = roll * deg,
+    g = tilt * deg
+  const s = tilt === 90 ? 1 : Math.sin(g),
+    c = tilt === 90 ? 0 : Math.cos(g)
   // Longitudinal cuts release the near side toward the viewer.
-  const normal: Vec3 =
-    angle === 0
-      ? [0, Math.sin(b), Math.cos(b)]
-      : [Math.sin(a), -Math.cos(a) * Math.sin(b), -Math.cos(a) * Math.cos(b)]
-  return { normal, offset: at * (angle === 0 ? 1 : Math.sin(a)) }
+  // Tilting the blade (< 90°) leans the spine toward the remaining stock (-H).
+  const wx = angle === 0 ? 0 : Math.sin(a) * s
+  const wy = c
+  const wz = angle === 0 ? s : -Math.cos(a) * s
+  const normal: Vec3 = [
+    wx,
+    wy * Math.cos(b) + wz * Math.sin(b),
+    -wy * Math.sin(b) + wz * Math.cos(b),
+  ]
+  return { normal, offset: at * (angle === 0 ? 1 : Math.sin(a)) * s - wy * floor }
 }
 
 // Project the remaining solid onto the next cut normal in the same frame as split().
@@ -131,9 +140,22 @@ export function buildLesson(
     else rest.delete()
     return parts
   }
+  function stockFloor(ids: number[], rotation: number) {
+    const r = rotation * deg,
+      c = Math.cos(r),
+      s = Math.sin(r)
+    let floor = -Infinity
+    for (const id of ids) {
+      const v = pieces[id].vertices
+      for (let j = 0; j < v.length; j += 3) floor = Math.max(floor, -(c * v[j + 1] - s * v[j + 2]))
+    }
+    return floor
+  }
   type Keep = 'both' | 'minus' | 'plus' | 'save'
   function split(action: Action, keep: Keep = 'both') {
-    const { normal, offset } = plane(action.angle, action.roll, action.at)
+    const tilt = action.tilt ?? 90
+    const floor = tilt === 90 ? 0 : stockFloor(active, action.roll)
+    const { normal, offset } = plane(action.angle, action.roll, action.at, tilt, floor)
     const before = active,
       plus: number[] = [],
       minus: number[] = [],
@@ -213,8 +235,9 @@ export function buildLesson(
     tip: string,
     keep: Keep = 'both',
     pitch?: number,
+    tilt?: number,
   ) {
-    return split({ angle, roll, at, label, tip, pitch }, keep)
+    return split({ angle, roll, at, label, tip, pitch, ...(tilt ? { tilt } : {}) }, keep)
   }
   function along(
     at: number,
@@ -223,8 +246,9 @@ export function buildLesson(
     tip: string,
     keep: Keep = 'both',
     pitch?: number,
+    tilt?: number,
   ) {
-    return split({ angle: 0, roll: rotation, at, label, tip, pitch }, keep)
+    return split({ angle: 0, roll: rotation, at, label, tip, pitch, ...(tilt ? { tilt } : {}) }, keep)
   }
   // A narrow Boolean slot represents the displaced material at a partial cut.
   // Keep its volume in the waste ledger instead of silently deleting it.
@@ -235,22 +259,30 @@ export function buildLesson(
     clearance: number,
     label: string,
     tip: string,
-    pitch: number,
+    pitch?: number,
     rootStop?: number,
+    tilt = 90,
   ) {
     const id = active[0],
       stock = solids.get(id)!
-    const bottom = rotation === 180 ? -pieces[id].box.max[1] : pieces[id].box.min[1]
-    const box = api.Manifold.cube([0.55, 100, 240], true)
-    const aligned = box.rotate(0, 90 - angle, 0)
-    const positioned = rootStop
-      ? aligned.translate(-L + rootStop + 120, 50 + bottom, at)
-      : aligned.translate(at, 50 + bottom + clearance, 0)
-    const tool = positioned.rotate(-rotation, 0, 0)
+    const floor = stockFloor([id], rotation)
+    const bottom = -floor
+    const box = api.Manifold.cube([0.55, 220, 260], true)
+    const tilted = tilt === 90 ? box : box.rotate(0, 0, 90 - tilt)
+    const aligned = tilted.rotate(0, angle === 0 ? -90 : 90 - angle, 0)
+    const positioned = aligned.translate(
+      angle === 0 ? 0 : at,
+      bottom,
+      angle === 0 ? at : 0,
+    )
+    const baseClip = positioned.trimByPlane([0, 1, 0], bottom + clearance)
+    const clipped = rootStop ? baseClip.trimByPlane([1, 0, 0], -L + rootStop) : baseClip
+    const tool = clipped.rotate(-rotation, 0, 0)
     const [slot, rest] = stock.split(tool)
     const removed = register(slot),
       kept = register(rest)
-    for (const solid of [stock, tool, positioned, aligned, box]) solid.delete()
+    const temps = new Set([stock, tool, clipped, baseClip, positioned, aligned, tilted, box])
+    for (const solid of temps) solid.delete()
     solids.delete(id)
     const start = time
     time += roll === rotation ? 1.45 : 3.6
@@ -259,12 +291,13 @@ export function buildLesson(
       angle,
       roll,
       at,
+      ...(tilt === 90 ? {} : { tilt }),
       clearance,
       rootStop,
       label,
       tip,
       pitch,
-      ...plane(angle, roll, at),
+      ...plane(angle, roll, at, tilt, floor),
       before: active,
       plus: [removed],
       minus: [kept],
@@ -326,44 +359,199 @@ export function buildLesson(
           throw Error('这一刀没有切开余料，请调整落刀位置或角度。')
       }
     } else if (f.meat) {
-      const widths: Record<string, number> = {
-        meatSlice: 6,
-        meatStrip: 12,
-        meatDice: 18,
-        medallion: 24,
-        fishPortion: 36,
+      if (!f.cuts.includes(cut)) throw Error('此部位暂不支持该刀法。')
+      if (cut === 'fishSlice') {
+        const salmon = f.id === 'salmon'
+        const tilt = salmon ? 40 : 35
+        const step = salmon ? 12 : 9
+        const firstCut = L - (salmon ? 14 : 13)
+        const lastCut = -L + (salmon ? 36 : 38)
+        cross(
+          firstCut,
+          90,
+          '修齐鱼尾端',
+          '刀身向鱼头一侧倾斜至 ' + tilt + '°，先修去较薄的鱼尾尖，让后续鱼片厚薄均匀。',
+          'minus',
+          undefined,
+          tilt,
+        )
+        for (let at = firstCut - step; at >= lastCut; at -= step) {
+          const final = at - step < lastCut
+          cross(
+            at,
+            90,
+            final ? '切出末片并留头端' : '匀速斜片鱼片',
+            final
+              ? '保持 ' + tilt + '° 倾角切下最后一片均匀鱼片，剩余较厚的鱼头边料另留。'
+              : '保持 ' + tilt + '° 倾角，向左移 ' + step + ' mm 一刀片下，注意每片厚薄均匀。',
+            final ? 'plus' : 'both',
+            step,
+            tilt,
+          )
+        }
+      } else if (cut === 'butterflySlice') {
+        const tilt = 38
+        const step = 8
+        cross(
+          L - 18,
+          90,
+          '修齐鱼尾端',
+          '以 38° 倾角先修去最薄的鱼尾尖，让后续蝴蝶片厚薄接近。',
+          'minus',
+          undefined,
+          tilt,
+        )
+        const last = -L + 38
+        for (let at = L - 26; at >= last; at -= step * 2) {
+          score(
+            at,
+            90,
+            0,
+            3,
+            '第一刀斜片留底',
+            '刀身倾斜 38° 下刀，距鱼皮约 3 mm 处停刀，保留底部相连。',
+            step,
+            undefined,
+            tilt,
+          )
+          const final = at - step * 2 < last
+          cross(
+            at - step,
+            90,
+            final ? '第二刀切断并留头端' : '第二刀斜片切断',
+            final
+              ? '平行向左移 8 mm 一刀片到底，取下最后一片蝴蝶片，剩余鱼头边料另留。'
+              : '平行向左移 8 mm，同角度一刀片到底，取下底部相连的蝴蝶片。',
+            final ? 'plus' : 'save',
+            step,
+            tilt,
+          )
+        }
+      } else {
+        const widths: Record<string, number> = {
+          meatSlice: 6,
+          meatStrip: 12,
+          meatDice: 18,
+          medallion: 24,
+          fishPortion: 36,
+        }
+        const step = widths[cut]
+        if (!step) throw Error('此部位暂不支持该刀法。')
+        const dice = cut === 'meatDice'
+        const fish = f.category === '海鲜类'
+        if (dice) {
+          series(R, step, 0, '纵切宽条', '沿长边切出宽约 18 mm 的条，边缘保留原来的弧度。')
+        }
+        const first = dice ? '转向切第一排' : fish ? '分出第一段' : '横跨纹路下刀'
+        const tip = dice
+          ? '取少量宽条，平摆排齐。刀刃与肉条长边垂直。'
+          : fish
+            ? '从右侧量出一段，刀刃与长边垂直，轻扶鱼柳。'
+            : '先看细密的平行纹路，再让刀刃垂直于这些纹路。'
+        const next = dice
+          ? '等距横切成丁'
+          : fish
+            ? '均匀分段'
+            : cut === 'meatStrip'
+              ? '等宽切条'
+              : '等厚切片'
+        for (let at = L - step; at > -L; at -= step) {
+          const start = at === L - step
+          cross(
+            at,
+            90,
+            start ? first : next,
+            start ? tip : '每刀向左移 ' + step + ' mm，观察相邻切面是否平行。',
+            'both',
+            step,
+          )
+        }
       }
-      const step = widths[cut]
-      if (!step || !f.cuts.includes(cut)) throw Error('此部位暂不支持该刀法。')
-      const dice = cut === 'meatDice'
-      const fish = f.id === 'salmon'
-      if (dice) {
-        series(R, step, 0, '纵切宽条', '沿长边切出宽约 18 mm 的条，边缘保留原来的弧度。')
-      }
-      const first = dice ? '转向切第一排' : fish ? '分出第一段' : '横跨纹路下刀'
-      const tip = dice
-        ? '取少量宽条，平摆排齐。刀刃与肉条长边垂直。'
-        : fish
-          ? '从右侧量出一段，刀刃与长边垂直，轻扶鱼柳。'
-          : '先看细密的平行纹路，再让刀刃垂直于这些纹路。'
-      const next = dice
-        ? '等距横切成丁'
-        : fish
-          ? '均匀分段'
-          : cut === 'meatStrip'
-            ? '等宽切条'
-            : '等厚切片'
-      for (let at = L - step; at > -L; at -= step) {
-        const start = at === L - step
+    } else if (cut === 'crossScore') {
+      for (let at = 72; at >= -84; at -= 12)
+        score(
+          at,
+          45,
+          0,
+          2.5,
+          '第一遍斜划留底',
+          '刀刃与长边成 45°，竖直轻划鱿鱼内侧，覆盖整片并留底约 2.5 mm。',
+          12,
+        )
+      for (let at = 72; at >= -84; at -= 12)
+        score(
+          at,
+          135,
+          0,
+          2.5,
+          '交叉划成网格',
+          '转动刀向 90° 与第一遍交叉，保持等距和留底，形成覆盖整片的菱形网格。',
+          12,
+        )
+      along(0, 0, '沿中线纵分', '花刀划完后，沿长边中线纵切到底，分成两条。')
+      for (const at of [23, -22])
         cross(
           at,
           90,
-          start ? first : next,
-          start ? tip : '每刀向左移 ' + step + ' mm，观察相邻切面是否平行。',
+          '横切改块',
+          '垂直长边每隔 45 mm 切到底，分成六块带完整花刀的鱿鱼片。',
           'both',
-          step,
+          45,
         )
-      }
+    } else if (cut === 'wheatScore') {
+      for (let at = 55; at >= -45; at -= 10)
+        score(
+          at,
+          90,
+          0,
+          2.5,
+          '斜刀划平行纹',
+          '刀身向左侧倾斜 45°，在鱿鱼内侧划出平行斜纹，底部留约 2.5 mm 不切断。',
+          10,
+          undefined,
+          45,
+        )
+      for (let at = 30; at >= -30; at -= 10)
+        score(
+          at,
+          0,
+          0,
+          2.5,
+          '直刀纵向交叉',
+          '刀身立直 90°，垂直于第一遍斜纹沿长轴划开，同样留底约 2.5 mm。',
+          10,
+        )
+      along(0, 0, '沿中线纵分', '保持刀身竖直，沿中线纵切到底，把鱿鱼板分为两长条。')
+      for (const [i, at] of [20, -20].entries())
+        cross(
+          at,
+          90,
+          '顺斜纹改块',
+          '顺着第一遍 45° 斜刀方向切到底，保留完整麦穗纹路，分成六块。',
+          'both',
+          i ? 40 : undefined,
+          45,
+        )
+    } else if (f.id === 'squidTube' && cut === 'squidRings') {
+      cross(44, 90, '切去尾尖', '先切去封闭的鱿鱼尾尖，露出中空筒腔。尾尖可另用。', 'minus')
+      for (let at = 34; at >= -56; at -= 10)
+        cross(
+          at,
+          90,
+          '横切鱿鱼圈',
+          '轻扶鱿鱼筒外壁，垂直长轴每隔 10 mm 横切一圈，避免压扁。',
+          'both',
+          10,
+        )
+    } else if (cut === 'backSplit') {
+      score(
+        0,
+        0,
+        0,
+        5.5,
+        '沿虾背纵剖留底',
+        '放稳虾仁，沿背部中线从头端向尾端纵向划开，留腹部约 5.5 mm 相连，挑去虾线即可。',
+      )
     } else if (cut === 'accordion' || cut === 'linked') {
       const len = cut === 'linked' ? 32 : 46
       cross(len, 90, '取平直的一段', '选择粗细均匀的一段，便于控制刀缝深度。', 'minus')

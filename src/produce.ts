@@ -8,6 +8,9 @@ import {
   cabbageHead,
   shanghaiBokChoy,
   wholePepper,
+  squidSheet,
+  squidTube,
+  shrimpBody,
 } from './botanical.ts'
 import type { Manifold, ManifoldToplevel, Vec3 } from 'manifold-3d'
 
@@ -23,6 +26,7 @@ export type Food = {
   prep: string
   cuts: string[]
   structure: string
+  aliases?: string
   halfOf?: string
   section?: { base: string; centre: number; length: number }
   meat?: { thickness: number; aliases: string; source: string }
@@ -163,6 +167,9 @@ export function model(api: ManifoldToplevel, f: Food): Manifold {
   if (id.startsWith('pumpkin')) return pumpkinStock(api, f)
   if (id.startsWith('winter')) return winterStock(api, f)
   if (id === 'shanghai' || id === 'bokHead') return shanghaiBokChoy(api, f)
+  if (id === 'squid') return squidSheet(api, f)
+  if (id === 'squidTube') return squidTube(api, f)
+  if (id === 'shrimp') return shrimpBody(api, f)
   if (['broccoli', 'cauliflower'].includes(id)) return floretModel(api)
   const r = D / 2,
     vs: number[] = [],
@@ -182,20 +189,25 @@ export function model(api: ManifoldToplevel, f: Food): Manifold {
       if (f.meat) {
         // Flatten the underside and sweep a rounded cross section along the grain.
         const poultry = id === 'chicken' || id === 'duck'
-        const fish = id === 'salmon'
+        const fish = id === 'salmon' || id === 'seabass'
         const bulge = Math.sin(Math.PI * u)
         let profile = 0.8 + 0.2 * bulge
         if (id === 'chicken') profile = (0.38 + 0.62 * bulge) * (1.24 - 0.62 * t)
         if (id === 'duck') profile = (0.48 + 0.52 * bulge) * (1.13 - 0.3 * t)
         if (id === 'lamb') profile = (0.56 + 0.44 * bulge) * (0.8 + 0.39 * t)
-        if (fish) profile = 1 - 0.21 * t
+        if (id === 'salmon') profile = 1 - 0.21 * t
+        if (id === 'seabass') profile = (0.62 + 0.38 * bulge) * (1.06 - 0.34 * t)
         const side = Math.sin(a),
           vertical = Math.cos(a)
         const curve = fish ? 0.46 : id === 'pork' ? 0.92 : 0.69
         const w = Math.sign(side) * Math.abs(side) ** curve
         const v = Math.sign(vertical) * Math.abs(vertical) ** curve
         const height = f.meat.thickness
-        const taper = fish ? 1 - 0.28 * w - 0.16 * t : 0.18 + 0.82 * profile
+        const taper = fish
+          ? id === 'seabass'
+            ? 1 - 0.22 * w - 0.24 * t
+            : 1 - 0.28 * w - 0.16 * t
+          : 0.18 + 0.82 * profile
         const shift = (poultry ? 0.12 : 0.04) * Math.sin(6.28 * t)
         z = r * (shift + profile * w * (1 + 0.038 * Math.sin(14 * t + a * 3)))
         y = height * ((v + 1) * 0.5 * taper * (1 + 0.035 * Math.cos(16 * t + 4 * a)) - 0.5)
@@ -1034,25 +1046,96 @@ foods.push(
         'https://www.pork.org/recipes/bacon-wrapped-pork-medallions-with-garlic-mustard-butter/',
     },
   },
+)
+const seafood = '海鲜类'
+foods.push(
   {
     ...item(
       'salmon',
       '三文鱼柳',
       'Salmon fillet',
-      meat,
+      seafood,
       144,
       69,
       'f17d58',
       'ff9067',
       '鱼柳一侧较薄，白色弧线是肌节之间的分界。',
       '取去皮去骨的三文鱼中段，检查并去除残刺，宽面贴板。',
-      'fishPortion meatDice',
+      'fishPortion fishSlice meatDice',
     ),
     meat: {
       thickness: 22,
-      aliases: '鱼肉 鱼片 鲑鱼 鲜鱼',
+      aliases: '鱼肉 鱼片 鲑鱼 鲜鱼 刺身 海鲜',
       source: 'https://www.alaskaseafood.org/wp-content/uploads/Filleting_Salmon-1.pdf',
     },
+  },
+  {
+    ...item(
+      'seabass',
+      '鲈鱼柳',
+      'Sea bass fillet',
+      seafood,
+      144,
+      66,
+      'dfe5e4',
+      'eff2ef',
+      '白肉鱼柳底面带深银色鱼皮，从鱼背向鱼尾渐薄，肉质细腻。',
+      '取去骨鲈鱼或黑鱼鱼柳，擦干表面水分，鱼皮朝下、鱼尾朝右放稳。',
+      'fishSlice butterflySlice fishPortion',
+    ),
+    meat: {
+      thickness: 20,
+      aliases: '黑鱼柳 草鱼柳 鱼片 酸菜鱼 水煮鱼 白肉鱼 海鲜',
+      source: 'https://oishya.com/journal/how-to-cut-fish-and-veggies-for-sushi-like-a-pro/',
+    },
+  },
+  {
+    ...item(
+      'squid',
+      '鱿鱼·鱿鱼板',
+      'Squid sheet',
+      seafood,
+      136,
+      86,
+      'eadfd6',
+      'f5eee7',
+      '剖开摊平的鱿鱼身呈厚韧肉板，内侧较柔嫩，受热后易向内卷曲。',
+      '去内脏、软骨与外膜，洗净擦干，将鱿鱼内侧朝上平铺在砧板上。',
+      'crossScore wheatScore',
+    ),
+    aliases: '鱿鱼花 鱿鱼卷 鲜鱿 墨鱼 海鲜',
+  },
+  {
+    ...item(
+      'squidTube',
+      '鱿鱼·鱿鱼筒',
+      'Squid tube',
+      seafood,
+      132,
+      44,
+      'e8d8cf',
+      'f6efe8',
+      '去内脏的鱿鱼筒中空呈圆锥状，开口端较宽，尾端封闭收尖。',
+      '抽出软骨、撕去外膜并洗净擦干，开口端朝左、尾尖朝右放稳。',
+      'squidRings',
+    ),
+    aliases: '鱿鱼圈 鲜鱿 墨鱼 海鲜',
+  },
+  {
+    ...item(
+      'shrimp',
+      '大虾',
+      'Prawn',
+      seafood,
+      88,
+      28,
+      'f0c7b4',
+      'f8e6dc',
+      '去壳虾仁呈弧形分节，背部隆起且藏有虾线，腹部较窄。',
+      '去头剥壳，擦干水分，让腹部贴板、弧形虾背朝上并扶稳。',
+      'backSplit half',
+    ),
+    aliases: '鲜虾 虾仁 基围虾 明虾 开背虾 海鲜',
   },
 )
 // Portion endpoints use the same root, branch and cap landmarks as the complete stock.

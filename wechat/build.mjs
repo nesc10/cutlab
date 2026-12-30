@@ -92,6 +92,7 @@ const groupOf = {
   菌菇类: 'foods/stems',
   肉类: 'foods/meatAlliums',
   葱蒜类: 'foods/meatAlliums',
+  海鲜类: 'foods/seafood',
 }
 const foodPackages = Object.fromEntries(
   foods.map((f) => {

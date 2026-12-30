@@ -96,7 +96,7 @@ test('guided steps follow the outline through repeated strokes and final arrange
   assert.equal(sample(l, steps.at(-1)!.at).arrange, 1)
 })
 
-test('prepared meat portions use the advertised spacing and keep every cut', () => {
+test('prepared meat and fish portions use the advertised spacing and keep every cut', () => {
   const width: Record<string, number> = {
     meatSlice: 6,
     meatStrip: 12,
@@ -105,10 +105,11 @@ test('prepared meat portions use the advertised spacing and keep every cut', () 
     fishPortion: 36,
   }
   const proteins = foods.filter((food) => food.meat)
-  assert.equal(proteins.length, 6)
+  assert.equal(proteins.length, 7)
   for (const f of proteins) {
     assert.equal(new URL(f.meat!.source).protocol, 'https:')
     for (const cut of f.cuts) {
+      if (cut === 'fishSlice' || cut === 'butterflySlice') continue
       const l = buildLesson(api, f, cut)
       assert.equal(l.waste.length, 0)
       assert.equal(
@@ -125,6 +126,123 @@ test('prepared meat portions use the advertised spacing and keep every cut', () 
       if (cut === 'meatDice') assert.ok(gaps[second].lanes.size > 0)
     }
   }
+})
+
+test('seafood recipes preserve connectivity for scored squid, tilted fish slices and butterflied shrimp', () => {
+  const load = (id: string, cut: string) =>
+    buildLesson(
+      api,
+      foods.find((f) => f.id === id)!,
+      cut,
+    )
+  const components = (l: ReturnType<typeof buildLesson>, id: number) => {
+    const p = l.pieces[id]
+    const mesh = new api.Mesh({ numProp: 3, vertProperties: p.vertices, triVerts: p.indices })
+    const stock = new api.Manifold(mesh),
+      parts = stock.decompose()
+    const count = parts.length
+    stock.delete()
+    parts.forEach((part) => part.delete())
+    return count
+  }
+
+  for (const cut of ['crossScore', 'wheatScore']) {
+    const l = load('squid', cut)
+    const scored = l.strokes.filter((s) => s.clearance)
+    assert.ok(scored.length > 0)
+    for (const s of scored) assert.equal(components(l, s.minus[0]), 1)
+    assert.equal(l.results.length, 6)
+    const floor = l.pieces[0].box.min[1]
+    const passes = [...new Set(scored.map((s) => s.angle))]
+    assert.equal(passes.length, 2)
+    for (const id of l.results) {
+      assert.equal(components(l, id), 1)
+      const v = l.pieces[id].vertices
+      for (const angle of passes) {
+        const planes = scored.filter((s) => s.angle === angle)
+        let hits = 0
+        for (let j = 0; j < v.length; j += 3) {
+          if (Math.abs(v[j + 1] - (floor + 2.5)) > 0.05) continue
+          if (
+            planes.some(
+              (s) =>
+                Math.abs(
+                  s.normal[0] * v[j] + s.normal[1] * v[j + 1] + s.normal[2] * v[j + 2] - s.offset,
+                ) < 0.28,
+            )
+          )
+            hits++
+        }
+        assert.ok(hits > 0, `${cut} block ${id} has grooves from pass ${angle}°`)
+      }
+    }
+    if (cut === 'crossScore') {
+      const across = l.strokes.filter((s) => s.angle === 90)
+      assert.equal(across.length, 2)
+      assert.equal(across[0].at - across[1].at, across[1].pitch)
+    }
+    if (cut === 'wheatScore') {
+      assert.ok(l.strokes.some((s) => s.tilt === 45 && s.clearance === 2.5))
+      assert.ok(l.strokes.some((s) => s.tilt === 45 && !s.clearance))
+    }
+  }
+
+  const rings = load('squidTube', 'squidRings')
+  assert.equal(rings.waste.length, 1)
+  assert.equal(rings.results.length, 11)
+  for (const id of rings.results) {
+    assert.equal(rings.pieces[id].genus, 1)
+    assert.ok(Math.abs(rings.pieces[id].box.max[0] - rings.pieces[id].box.min[0] - 10) < 0.001)
+  }
+
+  for (const [id, expectedTilt, expectedStep] of [
+    ['seabass', 35, 9],
+    ['salmon', 40, 12],
+  ] as const) {
+    const l = load(id, 'fishSlice')
+    assert.equal(l.waste.length, 2)
+    assert.ok(l.strokes.every((s) => s.tilt === expectedTilt))
+    assert.ok(l.strokes.slice(1).every((s) => s.pitch === expectedStep))
+    const expectedThickness = expectedStep * Math.sin((expectedTilt * Math.PI) / 180)
+    const [nx, ny, nz] = l.strokes[0].normal
+    for (const pid of l.results) {
+      assert.equal(components(l, pid), 1)
+      const v = l.pieces[pid].vertices
+      let lo = Infinity,
+        hi = -Infinity
+      for (let j = 0; j < v.length; j += 3) {
+        const d = nx * v[j] + ny * v[j + 1] + nz * v[j + 2]
+        lo = Math.min(lo, d)
+        hi = Math.max(hi, d)
+      }
+      assert.ok(
+        Math.abs(hi - lo - expectedThickness) < 0.01,
+        `${id} slice ${pid} normal thickness ${(hi - lo).toFixed(2)} != ${expectedThickness.toFixed(2)}`,
+      )
+    }
+  }
+
+  const butterfly = load('seabass', 'butterflySlice')
+  assert.equal(butterfly.results.length, 6)
+  assert.ok(butterfly.strokes.every((s) => s.tilt === 38))
+  const scores = butterfly.strokes.filter((s) => s.clearance === 3)
+  assert.equal(scores.length, 6)
+  const bassFloor = butterfly.pieces[0].box.min[1]
+  for (const id of butterfly.results) {
+    assert.equal(components(butterfly, id), 1)
+    const v = butterfly.pieces[id].vertices
+    let grooveVerts = 0
+    for (let j = 0; j < v.length; j += 3)
+      if (Math.abs(v[j + 1] - (bassFloor + 3)) < 0.05) grooveVerts++
+    assert.ok(grooveVerts > 0, `butterfly piece ${id} has internal 3 mm hinge groove`)
+  }
+
+  const shrimp = load('shrimp', 'backSplit')
+  assert.equal(shrimp.strokes.length, 1)
+  assert.equal(shrimp.strokes[0].angle, 0)
+  assert.equal(shrimp.strokes[0].clearance, 5.5)
+  assert.equal(shrimp.results.length, 1)
+  assert.equal(components(shrimp, shrimp.results[0]), 1)
 })
 
 test('napa leaf, prepared half and head have distinct starting stock and operations', () => {

@@ -127,6 +127,18 @@ async function run() {
     const nav = await page.locator('.h5-nav').boundingBox()
     assert.ok(Math.abs(nav.x + nav.width / 2 - 390 / 2) < 1, 'the header tabs are centred')
     await count('.banner .tip', 1, 'the tip fills the banner space without an ad')
+    const checkTipPadding = async (what) => {
+      const box = await page.locator('.banner .tip').boundingBox()
+      const leftIcon = await page.locator('.banner .tip .h5-svg').first().boundingBox()
+      const rightIcon = await page.locator('.banner .tip .h5-svg').last().boundingBox()
+      const leftPad = leftIcon.x - box.x
+      const rightPad = box.x + box.width - (rightIcon.x + rightIcon.width)
+      assert.ok(
+        Math.abs(leftPad - 14) < 1.5 && Math.abs(rightPad - 14) < 1.5,
+        `${what}: uneven tip padding (left=${leftPad.toFixed(1)}, right=${rightPad.toFixed(1)})`,
+      )
+    }
+    await checkTipPadding('home tip')
     await page.screenshot({ path: dir + '/home.png' })
     // Only a build with BANNER_UNIT or TEMPLATE_UNIT renders an ad. Events are dispatched by hand.
     const ad = page.locator('.banner wx-ad')
@@ -159,45 +171,8 @@ async function run() {
       }
     }
     const library = () => page.locator('.mobile-select .h5-button').first().click()
-    const favorite = (name) =>
-      page.locator('.food-row').filter({ hasText: name }).locator('.favorite')
+    const favoriteBtn = () => page.locator('.top-right .h5-button').first()
     const filter = button('我的收藏')
-    await library()
-    await filter.click()
-    await page.getByText(/还没有收藏/).waitFor()
-    await filter.click()
-    await favorite('土豆').click()
-    await favorite('黄瓜').click()
-    await count('.favorite.pressed', 2, 'two ingredients saved')
-    assert.match(await page.locator('.mobile-select').innerText(), /胡萝卜/)
-    assert.deepEqual(await page.evaluate(() => calls.filter(([t]) => t === 'package')), [])
-    await page.reload()
-    await ready()
-    await library()
-    await filter.click()
-    await count('.drawer .food', 2, 'favorites survive a restart')
-    await page.screenshot({ path: dir + '/favorites.png' })
-    await page.locator('.drawer .choose .h5-select').evaluate((e) => e.choose(1))
-    await count('.drawer .food', 1, 'category and favorites combine')
-    await page.locator('.drawer .choose .h5-select').evaluate((e) => e.choose(0))
-    await page.locator('.drawer input').fill('黄瓜')
-    await count('.drawer .food', 1, 'search within favorites')
-    await favorite('黄瓜').click()
-    await count('.drawer .food', 0, 'removing an ingredient updates the filtered list')
-    await page.reload()
-    await ready()
-    await library()
-    await filter.click()
-    await count('.drawer .food', 1, 'removing a favorite persists')
-    await page.evaluate(() => (window.full = true))
-    await favorite('土豆').click()
-    await page.waitForFunction(() => calls.some(([t]) => t === 'toast'))
-    assert.equal(await page.locator('.favorite.pressed').count(), 1, 'failed writes keep the star')
-    await page.evaluate(() => (window.full = false))
-    await favorite('土豆').click()
-    await page.getByText(/还没有收藏/).waitFor()
-    await page.locator('.dialog-layer').click({ position: { x: 5, y: 5 } })
-
     const chooseFood = async (name) => {
       await library()
       await page.locator('.drawer .food').filter({ hasText: name }).click()
@@ -211,13 +186,24 @@ async function run() {
     const builtApp = JSON.parse(readFileSync(built + 'app.json', 'utf8'))
     assert.equal(
       builtApp.subPackages.length,
-      6,
-      'foods are grouped into five subpackages plus engine',
+      7,
+      'foods are grouped into six subpackages plus engine',
     )
     assert.deepEqual(builtApp.preloadRule?.['pages/index/index'], {
       network: 'all',
       packages: ['engine', 'foods/roots', 'foods/meatAlliums'],
     })
+    // Empty favorites in the library drawer and no per-row stars inside the list.
+    await library()
+    assert.equal(await page.locator('.drawer .favorite').count(), 0, 'no star inside food rows')
+    await filter.click()
+    await page.getByText(/还没有收藏/).waitFor()
+    await filter.click()
+    await page.locator('.dialog-layer').click({ position: { x: 5, y: 5 } })
+    // Favorite the current ingredient from the top-right button without triggering downloads.
+    await favoriteBtn().click()
+    await count('.top-right .h5-button.pressed', 1, 'current ingredient favorited in top-right')
+    assert.deepEqual(await page.evaluate(() => calls.filter(([t]) => t === 'package')), [])
     const potato = '/user/cutlab-potato.bin'
     await chooseFood('土豆')
     await page.waitForFunction(
@@ -226,6 +212,8 @@ async function run() {
     )
     const rootDownloads = await page.evaluate(() => calls.filter(([t]) => t === 'package'))
     assert.deepEqual(rootDownloads, [['package', './foods/roots/ready.js']])
+    await favoriteBtn().click()
+    await count('.top-right .h5-button.pressed', 1, 'second ingredient favorited')
     await chooseFood('莲藕')
     assert.deepEqual(
       await page.evaluate(() => calls.filter(([t]) => t === 'package')),
@@ -236,6 +224,45 @@ async function run() {
     await chooseFood('土豆')
     await chooseFood('胡萝卜')
     assert.deepEqual(await loads(), firstLoads, 'recent foods and opening stay in memory')
+
+    await page.reload()
+    await ready()
+    await count('.top-right .h5-button.pressed', 1, 'favorite survives a restart')
+    // Switching forms of the same ingredient keeps the favorite state.
+    await button('半根').click()
+    await ready()
+    await count('.top-right .h5-button.pressed', 1, 'favorite shared across forms')
+    await library()
+    await filter.click()
+    await count('.drawer .food', 2, 'favorites filter lists both saved ingredients')
+    await page.screenshot({ path: dir + '/favorites.png' })
+    await page.locator('.drawer .choose .h5-select').evaluate((e) => e.choose(2))
+    await count('.drawer .food', 0, 'category and favorites combine')
+    await page.locator('.drawer .choose .h5-select').evaluate((e) => e.choose(0))
+    await page.locator('.drawer input').fill('土豆')
+    await count('.drawer .food', 1, 'search within favorites')
+    await page.locator('.drawer .food').click()
+    await ready()
+    // Unfavoriting persists; failed storage writes keep the star and show a toast.
+    await page.evaluate(() => (window.full = true))
+    await favoriteBtn().click()
+    await page.waitForFunction(() => calls.some(([t]) => t === 'toast'))
+    await count('.top-right .h5-button.pressed', 1, 'failed writes keep the star')
+    await page.evaluate(() => (window.full = false))
+    await favoriteBtn().click()
+    await count('.top-right .h5-button.pressed', 0, 'unfavoriting clears the star')
+    await page.reload()
+    await ready()
+    await library()
+    await filter.click()
+    await count('.drawer .food', 1, 'removing a favorite persists')
+    await page.locator('.dialog-layer').click({ position: { x: 5, y: 5 } })
+    await favoriteBtn().click()
+    await count('.top-right .h5-button.pressed', 0, 'last favorite cleared')
+    await library()
+    await filter.click()
+    await page.getByText(/还没有收藏/).waitFor()
+    await page.locator('.dialog-layer').click({ position: { x: 5, y: 5 } })
 
     await page.reload()
     await ready()
@@ -348,7 +375,7 @@ async function run() {
     await page.screenshot({ path: dir + '/immersive.png' })
     await page.locator('.scene-actions .icon').last().click()
     await page.waitForTimeout(300)
-    await page.locator('.top-right .h5-button').click()
+    await page.locator('.top-right .h5-button').last().click()
     await count('.h5-dialog', 1, 'help opens')
     await page.locator('.dialog-layer').click({ position: { x: 5, y: 5 } })
     await count('.h5-dialog', 0, 'a tap outside closes the dialog')
@@ -366,6 +393,7 @@ async function run() {
     await button('刀法步骤').click()
     await page.locator('.step').last().click()
     await page.waitForTimeout(150)
+    await checkTipPadding('short pumpkin tip')
     await page.screenshot({ path: dir + '/pumpkin.png', fullPage: true })
     await button('自由实验').click()
     await page.locator('.lab').waitFor()

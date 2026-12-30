@@ -526,3 +526,105 @@ export function cabbageHead(api: ManifoldToplevel, f: Food) {
   stock.delete()
   return result
 }
+
+// Opened, cleaned squid mantle laid flat with its softer inner side facing up.
+export function squidSheet(api: ManifoldToplevel, f: Food) {
+  const rows = 44,
+    sides = 56
+  const stock = sweep(
+    api,
+    rows + 1,
+    sides,
+    (i, angle) => {
+      const a = angle + Math.PI / sides
+      const t = i / rows,
+        w = Math.sin(a),
+        v = Math.cos(a)
+      const head = Math.sqrt(1 - 0.96 * Math.max(0, (0.07 - t) / 0.07) ** 2)
+      const tail = Math.sqrt(1 - 0.96 * Math.max(0, (t - 0.88) / 0.12) ** 2)
+      const halfW = f.diameter * 0.5 * (0.98 - 0.24 * t) * head * tail
+      const z = halfW * Math.sign(w) * Math.abs(w) ** 0.52 * (1 + 0.014 * Math.sin(14 * t))
+      const thick = (8.4 - 0.8 * t) * (1 - 0.08 * w * w)
+      // Keep the underside flat on the board so partial scoring leaves a uniform base.
+      const y = -4.2 + thick * ((Math.sign(v) * Math.abs(v) ** 0.36 + 1) * 0.5)
+      return [f.length * (t - 0.5), y, z]
+    },
+    false,
+    false,
+  )
+  const result = stock.asOriginal()
+  stock.delete()
+  return result
+}
+
+// Cleaned hollow squid mantle tube: open collar at -X, closed tapered tip at +X.
+export function squidTube(api: ManifoldToplevel, f: Food) {
+  const r = f.diameter / 2
+  const outerRows = [
+    [-0.5, 0.96],
+    [-0.44, 1.0],
+    [-0.32, 0.97],
+    [-0.16, 0.91],
+    [0.02, 0.82],
+    [0.18, 0.71],
+    [0.31, 0.57],
+    [0.41, 0.4],
+    [0.47, 0.22],
+    [0.5, 0.06],
+  ]
+  const innerRows = [
+    [-0.54, 0.72],
+    [-0.44, 0.74],
+    [-0.32, 0.71],
+    [-0.16, 0.65],
+    [0.02, 0.56],
+    [0.18, 0.45],
+    [0.31, 0.31],
+    [0.36, 0.12],
+    [0.38, 0.02],
+  ]
+  const surface = (rows: number[][], inside: boolean) =>
+    sweep(api, rows.length, 48, (i, a) => {
+      const [t, scale] = rows[i]
+      const rad = r * scale * (1 + (inside ? 0 : 0.015 * Math.cos(3 * a + t * 5)))
+      return [t * f.length, rad * 0.88 * Math.cos(a), rad * Math.sin(a)]
+    })
+  const outer = surface(outerRows, false)
+  const cavity = surface(innerRows, true)
+  const stock = outer.subtract(cavity)
+  const result = stock.asOriginal()
+  for (const solid of [outer, cavity, stock]) solid.delete()
+  return result
+}
+
+// Peeled plump prawn resting belly-down with an arched, segmented dorsal back along Z = 0.
+export function shrimpBody(api: ManifoldToplevel, f: Food) {
+  const rows = 44
+  const stock = sweep(
+    api,
+    rows + 1,
+    40,
+    (i, a) => {
+      const u = (i + 0.35) / (rows + 0.7),
+        t = (1 - Math.cos(u * Math.PI)) / 2
+      const env = Math.sin(Math.PI * u) ** 0.56
+      const taper = 1.15 - 0.62 * t
+      const seg = 1 + 0.048 * Math.sin(t * 6 * Math.PI) ** 2 * Math.sin(Math.PI * t)
+      const w = Math.sin(a),
+        v = Math.cos(a)
+      const halfZ = f.diameter * 0.5 * env * taper * (0.94 + 0.06 * seg)
+      const dorsal = f.diameter * 0.78 * env * taper * seg
+      const belly = -10 + 1.4 * Math.sin(Math.PI * t)
+      // Rounded arched dorsal side, slightly flattened belly so a dorsal split keeps a steady hinge.
+      const profileY = v >= 0 ? Math.abs(v) ** 0.72 : -(Math.abs(v) ** 0.45) * 0.16
+      const y = belly + dorsal * (profileY + 0.16)
+      const z = halfZ * Math.sign(w) * Math.abs(w) ** 0.82
+      return [f.length * (t - 0.5), y, z]
+    },
+    false,
+    false,
+  )
+  const result = stock.asOriginal()
+  stock.delete()
+  return result
+}

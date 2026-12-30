@@ -130,7 +130,7 @@ for (const engine of [chromium, webkit, firefox]) {
       await shot('viewport-' + width + 'x' + height)
       if (width === 390) {
         await page.locator('.mobile-select button').first().click()
-        assert.equal(await page.locator('dialog .food').count(), 39)
+        assert.equal(await page.locator('dialog .food').count(), 42)
         await page.locator('dialog .food').filter({ hasText: '土豆' }).click()
         await ready()
         assert.match(await page.locator('.mobile-select').innerText(), /土豆/)
@@ -489,7 +489,7 @@ for (const engine of [chromium, webkit, firefox]) {
     await page.setViewportSize({ width: 1440, height: 900 })
     const category = page.getByLabel('食材分类')
     await category.selectOption('肉类')
-    assert.equal(await page.locator('.food').count(), 6)
+    assert.equal(await page.locator('.food').count(), 5)
     await page.getByPlaceholder('搜索食材').fill('牛肉')
     await page.locator('.food').click()
     await ready()
@@ -505,22 +505,67 @@ for (const engine of [chromium, webkit, firefox]) {
     for (const food of await page.locator('.food').all()) {
       await food.click()
       await ready()
-      const fish = (await food.innerText()).includes('鱼')
-      assert.equal(await page.locator('.grain').isVisible(), !fish)
+      assert.equal(await page.locator('.grain').isVisible(), true)
       await click('要点提示')
       assert.match(await page.locator('.right-scroll').innerText(), /专用砧板/)
       for (const method of await page.locator('.chips button').all()) {
         await method.click()
         await ready()
         assert.equal(await page.locator('h1').innerText(), await method.innerText())
-        await seek(4)
-        if (fish && (await method.innerText()) === '鱼柳分段') await shot('salmon')
         await seek(500)
         assert.match(await page.locator('.step.now').innerText(), /查看成品/)
         meatLessons++
       }
     }
-    assert.equal(meatLessons, 14)
+    assert.equal(meatLessons, 12)
+    await category.selectOption('海鲜类')
+    assert.equal(await page.locator('.food').count(), 4)
+    let seafoodLessons = 0
+    for (const food of await page.locator('.food').all()) {
+      await food.click()
+      await ready()
+      const label = (await food.innerText()).split('\n')[0]
+      assert.equal(await page.locator('.grain').isVisible(), false)
+      await click('要点提示')
+      assert.match(await page.locator('.right-scroll').innerText(), /专用砧板/)
+      const forms = await page.locator('.forms button').all()
+      const iterate = async () => {
+        for (const method of await page.locator('.chips button').all()) {
+          await method.click()
+          await ready()
+          const cutName = await method.innerText()
+          assert.equal(await page.locator('h1').innerText(), cutName)
+          await seek(label === '大虾' && cutName === '开背虾' ? 0.75 : 2.5)
+          if (label === '三文鱼柳' && cutName === '鱼柳分段') await shot('salmon')
+          if (label === '鲈鱼柳' && cutName === '斜片鱼片') await shot('seabass-slice', true)
+          if (label === '鲈鱼柳' && cutName === '蝴蝶片') await shot('seabass-butterfly', true)
+          if (label === '鱿鱼' && cutName === '十字花刀') await shot('squid-cross', true)
+          if (label === '鱿鱼' && cutName === '麦穗花刀') await shot('squid-wheat', true)
+          if (label === '鱿鱼' && cutName === '切鱿鱼圈') await shot('squid-rings', true)
+          if (label === '大虾' && cutName === '开背虾') await shot('shrimp-back', true)
+          await seek(500)
+          assert.match(await page.locator('.step.now').innerText(), /查看成品/)
+          if (label === '鱿鱼' && cutName === '十字花刀') await shot('squid-cross-result', true)
+          if (label === '鱿鱼' && cutName === '麦穗花刀') await shot('squid-wheat-result', true)
+          if (label === '鲈鱼柳' && cutName === '斜片鱼片')
+            await shot('seabass-slice-result', true)
+          if (label === '鲈鱼柳' && cutName === '蝴蝶片')
+            await shot('seabass-butterfly-result', true)
+          if (label === '大虾' && cutName === '开背虾') await shot('shrimp-back-result', true)
+          seafoodLessons++
+        }
+      }
+      if (forms.length) {
+        for (const form of forms) {
+          await form.click()
+          await ready()
+          await iterate()
+        }
+      } else {
+        await iterate()
+      }
+    }
+    assert.equal(seafoodLessons, 11)
     await category.selectOption('全部食材')
     await page.locator('.food').first().click()
     await ready()

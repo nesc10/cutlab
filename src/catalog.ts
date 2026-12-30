@@ -117,6 +117,60 @@ export const methods: Record<string, Method> = {
     'https://www.alaskaseafood.org/wp-content/uploads/Filleting_Salmon-1.pdf',
     '切鱼块 切段 分切',
   ),
+  fishSlice: method(
+    '斜片鱼片',
+    1,
+    '刀身与砧板呈锐角倾斜，从鱼尾向鱼头方向匀速斜片，切出宽而薄的鱼片。',
+    '刀身倾角 35°–40°，沿轴进刀 9–12 mm',
+    '刀身过陡会让鱼片偏窄偏厚；切忌上下锯切，用锋利薄刃一刀推拉到底。',
+    'https://oishya.com/journal/how-to-cut-fish-and-veggies-for-sushi-like-a-pro/',
+    '片鱼片 坡刀鱼片 酸菜鱼片 水煮鱼片 刺身斜切',
+  ),
+  butterflySlice: method(
+    '蝴蝶片',
+    2,
+    '第一刀斜片留底不切断，第二刀平行斜片到底，展开后形成加宽的双瓣鱼片。',
+    '刀身倾角 38°，每刀进刀 8 mm，第一刀留底约 3 mm',
+    '第一刀切穿就会变成两片单薄鱼片；下刀时轻按鱼身防滑动。',
+    'https://www.justonecookbook.com/japanese-cutting-techniques/',
+    '连刀鱼片 双飞片 凤尾鱼片 片鱼片',
+  ),
+  crossScore: method(
+    '十字花刀',
+    2,
+    '在鱿鱼内侧交叉划出浅网格，保持底部相连再改刀切块，受热后易卷曲并挂住调味。',
+    '刀距约 8.5 mm，底部留约 2.5 mm，成品块约 40 × 45 mm',
+    '划在光滑外侧不易卷花；下刀过深会切断鱿鱼板，可轻提刀尾控深。',
+    'https://leiths.com/how-to-cook/how-to-prepare-a-squid/',
+    '鱿鱼花 菱形花刀 网格花刀',
+  ),
+  wheatScore: method(
+    '麦穗花刀',
+    2,
+    '先以 45° 坡刀斜划留底，再转 90° 用直刀交叉划纹，最后切块，汆烫后呈麦穗状卷纹。',
+    '斜刀 45°、直刀 90° 交叉，底部留约 2.5 mm',
+    '两遍都用直刀会变成普通十字花刀；第一遍斜刀务必放平刀身并留底。',
+    'https://www.justonecookbook.com/japanese-cutting-techniques/',
+    '鱿鱼花 荔枝花刀 松果花刀 鱿鱼卷',
+  ),
+  squidRings: method(
+    '切鱿鱼圈',
+    0,
+    '去内脏的鱿鱼筒切去封闭尾尖后垂直长轴横切，保留完整环状与中空筒腔。',
+    '约 10 mm 宽',
+    '先切去封闭尾尖再分段；轻扶鱿鱼筒外壁，避免压扁筒腔。',
+    'https://leiths.com/how-to-cook/how-to-prepare-a-squid/',
+    '切圈 鱿鱼圈',
+  ),
+  backSplit: method(
+    '开背虾',
+    1,
+    '沿虾背中线纵向划开，保留腹部相连，方便挑去虾线并让虾身受热舒展入味。',
+    '沿背中线纵剖，腹部留约 5.5 mm 相连',
+    '一刀切透会把虾仁劈成两半；虾身湿滑，先擦干并轻按两侧放稳。',
+    'https://www.cordonbleu.edu/news/chefs-tip-how-to-butterfly-prawns/en',
+    '虾仁开背 蝴蝶开背 去虾线',
+  ),
   leafShred: method(
     '横切叶丝',
     1,
@@ -391,7 +445,7 @@ export const methods: Record<string, Method> = {
   ),
 }
 export const meatSafety =
-  '生肉和鱼用专用砧板，与即食食物分开。不要冲洗生肉和鱼。处理后洗手，彻底清洗刀具、砧板和台面。'
+  '生肉和水产用专用砧板，与即食食物分开。处理后洗手，彻底清洗刀具、砧板和台面。'
 export const meatSafetyLink = 'https://www.foodsafety.gov/keep-food-safe/4-steps-to-food-safety'
 export const safety =
   '砧板下垫湿布防滑，食材擦干放稳。扶菜时指尖内扣，拇指收好。先提刀，再移动食材。'

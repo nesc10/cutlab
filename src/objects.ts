@@ -241,13 +241,28 @@ export function stalk(length: number) {
 }
 
 // Sample in the original solid's coordinates so every child keeps the same grain.
-function musclePattern(id: string) {
+function musclePattern(id: string, skin: boolean) {
   if (id === 'salmon')
     return `
     float bands = (p.x + 0.53*abs(p.z+7.) + 0.009*p.z*p.z + 0.35*p.y + 1.1*sin(p.z*.18+p.x*.03))*.086;
     float edge = abs(fract(bands)-.5);
     diffuseColor.rgb *= .87+.21*noise2(p.xz*.2)+.085*sin(37.*bands);
     diffuseColor.rgb = mix(diffuseColor.rgb,vec3(1.,.78,.62),.74*(1.-smoothstep(.019,.091,edge)));`
+  if (id === 'seabass')
+    return `
+    float bands = (p.x + 0.45*abs(p.z) + 0.006*p.z*p.z + 0.25*p.y)*.095;
+    float edge = abs(fract(bands)-.5);
+    diffuseColor.rgb *= .88+.14*noise2(p.xz*.22)+.04*sin(32.*bands);
+    diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.76,.80,.82),.36*(1.-smoothstep(.02,.09,edge)));
+    float bloodline = exp(-((p.z+2.)*(p.z+2.))/32.)*smoothstep(-4.,2.,p.y);
+    diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.76,.62,.60),bloodline*.24);
+    ${
+      skin
+        ? `float under = 1.-smoothstep(-8.8,-5.2,p.y);
+    vec3 fishSkin = mix(vec3(.20,.26,.30),vec3(.44,.51,.55),.45+.45*noise2(p.xz*.45))*((.88+.12*sin(p.x*1.1+p.z*.9)));
+    diffuseColor.rgb = mix(diffuseColor.rgb,fishSkin,under);`
+        : ''
+    }`
   return `
     vec2 section = p.yz + vec2(.9*sin(p.x*.073+p.z*.08),1.25*sin(.061*p.x+p.y*.12));
     float fibers = noise2(section*1.36 + .028*p.x);
@@ -286,6 +301,7 @@ function leafPattern(id: string) {
 export function foodMaterial(f: Food, skin: boolean) {
   const mat = surface(skin ? f.skin : f.flesh, skin ? 0.66 : 0.58)
   if (f.meat) mat.roughness = 0.46
+  if (f.category === '海鲜类') mat.roughness = 0.42
   if (skin && ['pepper', 'bell'].includes(f.id)) mat.roughness = 0.31
   mat.flatShading = !skin
   mat.customProgramCacheKey = () => f.id + skin
@@ -327,9 +343,34 @@ export function foodMaterial(f: Food, skin: boolean) {
      float line=noise2(st*vec2(1.7,.12));
      ${
        f.meat
-         ? musclePattern(id)
+         ? musclePattern(id, skin)
          : skin
            ? `diffuseColor.rgb*=.82+.24*noise2(st*.11)+fleck*.13;
+      ${
+        id === 'squid'
+          ? `float under = 1.-smoothstep(-4.0,-1.4,p.y);
+      float speck = smoothstep(.54,.9,noise2(p.xz*.38));
+      vec3 outer = mix(vec3(.84,.72,.69),vec3(.68,.36,.40),speck*.62);
+      vec3 innerMeat = vec3(.93,.88,.84)*(.91+.1*noise2(p.xz*.18)+.04*sin(p.x*.35));
+      diffuseColor.rgb = mix(innerMeat,outer,under);`
+          : ''
+      }
+      ${
+        id === 'squidTube'
+          ? `float speck = smoothstep(.56,.92,noise2(vec2(p.x*.34,ang*9.)));
+      diffuseColor.rgb = mix(vec3(.92,.86,.82)*(.9+.12*noise2(st*.2)),vec3(.74,.38,.42),speck*.55);`
+          : ''
+      }
+      ${
+        id === 'shrimp'
+          ? `float band = smoothstep(.3,.86,sin(along*37.7)*sin(along*37.7));
+      float back = smoothstep(-3.,8.,p.y);
+      vec3 coral = mix(vec3(.94,.82,.74),vec3(.90,.42,.28),band*back*.74);
+      coral = mix(coral,vec3(.88,.34,.22),smoothstep(.78,.97,along)*.72);
+      float vein = (1.-smoothstep(0.6,1.8,abs(p.z)))*smoothstep(3.,9.,p.y)*smoothstep(.08,.2,along)*(1.-smoothstep(.86,.95,along));
+      diffuseColor.rgb = mix(coral*(.9+.12*noise2(p.xz*.25)),vec3(.22,.18,.16),vein*.62);`
+          : ''
+      }
       ${
         id === 'carrot' || id === 'lotus' || id === 'yam'
           ? `diffuseColor.rgb*=1.-.35*smoothstep(.72,.95,line);

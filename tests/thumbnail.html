@@ -36,7 +36,10 @@
         if (['onion', 'tomato', 'bell', 'pepper', 'eggplant', 'garlic', 'king'].includes(f.id))
           group.rotation.z = f.id === 'eggplant' ? 0.97 : 1.37
         else group.rotation.z = f.id === 'carrot' ? -0.68 : 0.48
-        if (f.meat || ['napa', 'napaHalf', 'bok', 'spinach'].includes(f.id)) group.rotation.x = 0.83
+        if (f.meat || ['napa', 'napaHalf', 'bok', 'spinach', 'squid', 'shrimp'].includes(f.id))
+          group.rotation.x = 0.83
+        if (f.id === 'squidTube') group.rotation.set(0.35, 0.55, 0.42)
+        if (f.id === 'shrimp') group.rotation.set(0.55, 0.25, 0.35)
         if (f.halfOf) group.rotation.set(-1.05,0.2,0.4)
         if (f.id.endsWith('Panel') || f.id.endsWith('Leaf')) group.rotation.set(.83,0,.24)
         if (f.id === 'shiitakeWhole') group.rotation.set(-1.19,0,.2)

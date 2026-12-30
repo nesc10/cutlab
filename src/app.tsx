@@ -64,12 +64,14 @@ function Icon({
   action,
   children,
   selected = false,
+  pressed,
   disabled = false,
 }: {
   title: string
   action: () => void
   children: ReactNode
   selected?: boolean
+  pressed?: boolean
   disabled?: boolean
 }) {
   return (
@@ -77,6 +79,7 @@ function Icon({
       className={'icon ' + (selected ? 'selected' : '')}
       title={title}
       aria-label={title}
+      aria-pressed={pressed}
       onClick={action}
       disabled={disabled}
     >
@@ -100,6 +103,7 @@ const foodKeywords = (f: Food) =>
     f.name.replace('·', ''),
     f.en,
     f.meat?.aliases,
+    f.aliases,
     f.category,
   ]
     .join(' ')
@@ -399,6 +403,8 @@ export function App({
     window.addEventListener('keydown', keys)
     return () => window.removeEventListener('keydown', keys)
   })
+  const { name, forms, cover } = ingredients.find((item) => item.forms.includes(food))!
+  const saved = Boolean(favorites?.ids.includes(cover.id))
   const list = useMemo(() => {
     const term = query.trim().toLowerCase()
     return ingredients
@@ -449,7 +455,7 @@ export function App({
       <div className="foods">
         {list.map(({ name, cover, matches }) => {
           const current = matches.includes(food)
-          const entry = (
+          return (
             <button
               key={name}
               className={'food ' + (current ? 'chosen' : '')}
@@ -468,26 +474,11 @@ export function App({
               )}
             </button>
           )
-          if (!favorites) return entry
-          const saved = favorites.ids.includes(cover.id)
-          return (
-            <div className="food-row" key={name}>
-              {entry}
-              <button
-                className="favorite"
-                aria-label={(saved ? '取消收藏' : '收藏') + name}
-                aria-pressed={saved}
-                onClick={() => favorites.toggle(cover.id)}
-              >
-                <Star fill={saved ? 'currentColor' : 'none'} />
-              </button>
-            </div>
-          )
         })}
         {!list.length && (
           <p className="empty">
             {onlyFavorites && !favorites?.ids.length
-              ? '还没有收藏。点食材右侧的星标即可收藏。'
+              ? '还没有收藏。点页面右上角的星标即可收藏当前食材。'
               : '没有匹配的食材'}
           </p>
         )}
@@ -497,6 +488,7 @@ export function App({
   const item = l?.pieces[l.results[piece % l.results.length]]
   const preview = lab && inspect === 'live' && time === total && !playing
   const angle = preview ? manual.angle : frame?.stroke?.angle
+  const tilt = preview ? 90 : (frame?.stroke?.tilt ?? 90)
   const turn = preview ? manual.turn : (frame?.stroke?.roll ?? 0) - (frame?.prior?.roll ?? 0)
   const at = preview ? manual.at : frame?.stroke?.at
   const pitch = lab
@@ -506,7 +498,7 @@ export function App({
     <div className="metrics">
       {[
         ['刀刃夹角', angle + '°'],
-        ['刀身与板面', '90°'],
+        ['刀身与板面', tilt + '°'],
         ['滚动角度', turn + '°'],
         [
           angle === 0 ? '横向进刀' : '轴向进刀',
@@ -538,8 +530,20 @@ export function App({
       {cut === 'floret' && (
         <p>模型选用花球之间已有空隙的四枝小朵，只在茎部连合。实际分枝位置各不相同。</p>
       )}
-      {['accordion', 'linked'].includes(cut) && (
+      {[
+        'accordion',
+        'linked',
+        'crossScore',
+        'wheatScore',
+        'butterflySlice',
+        'backSplit',
+      ].includes(cut) && (
         <p>为看清限深刀口，模型用 0.55 mm 宽的窄槽示意刀缝，并单列这部分体积。实际操作不用挖槽。</p>
+      )}
+      {['fishSlice', 'butterflySlice', 'wheatScore'].includes(cut) && (
+        <p>
+          本课需要倾斜刀身（坡刀），刀背向余料一侧倾倒，使刀身与砧板成锐角。实际操作请用锋利的薄刃刀匀速推拉，切勿上下压切。
+        </p>
       )}
       {[
         'dice',
@@ -558,7 +562,7 @@ export function App({
           为了看清切面的关系，动画把分开的各片保持在原位一起转向。实际请分批取下，平面贴板放稳再切。
         </p>
       )}
-      {food.meat && food.id !== 'salmon' && (
+      {food.meat && food.category === '肉类' && (
         <p>
           板上的双向箭头标出示例肉块的肌纤维走向。切换到俯视图，比较刀刃与箭头是平行还是垂直。实际操作要逐块确认纹路。
         </p>
@@ -595,12 +599,15 @@ export function App({
         <TriangleAlert /> 安全提示
       </h4>
       <p>{safety}</p>
-      {food.meat && <p>{meatSafety}</p>}
-      <Reference href={food.meat?.source ?? current.source}>
-        {food.meat ? '部位参考' : '刀法参考'}
-      </Reference>
+      {(food.meat || food.category === '海鲜类') && <p>{meatSafety}</p>}
+      {food.meat && <Reference href={food.meat.source}>部位参考</Reference>}
+      {(!food.meat || current.source !== food.meat.source) && (
+        <Reference href={current.source}>刀法参考</Reference>
+      )}
       {current.video && <Reference href={current.video}>中文视频参考</Reference>}
-      {food.meat && <Reference href={meatSafetyLink}>生熟分开</Reference>}
+      {(food.meat || food.category === '海鲜类') && (
+        <Reference href={meatSafetyLink}>生熟分开</Reference>
+      )}
       <Reference href={safetyVideo}>握刀安全视频</Reference>
       <Reference href={safetyLink}>安全参考</Reference>
     </div>
@@ -758,7 +765,6 @@ export function App({
       {methods[c].name}
     </button>
   )
-  const { name, forms } = ingredients.find((item) => item.forms.includes(food))!
   const tip = (
     <button className="tip" onClick={() => details(!more)}>
       <Lightbulb />
@@ -766,7 +772,7 @@ export function App({
         刀工小贴士
         <small>
           {more
-            ? food.meat
+            ? food.meat || food.category === '海鲜类'
               ? meatSafety
               : safety
             : cut === 'roll'
@@ -943,6 +949,16 @@ export function App({
           </button>
         </nav>
         <div className="top-right">
+          {favorites && (
+            <Icon
+              title={(saved ? '取消收藏' : '收藏') + name}
+              action={() => favorites.toggle(cover.id)}
+              selected={saved}
+              pressed={saved}
+            >
+              <Star fill={saved ? 'currentColor' : 'none'} />
+            </Icon>
+          )}
           <Icon title="使用帮助" action={() => browse('使用帮助')}>
             <CircleHelp />
           </Icon>
@@ -1021,7 +1037,7 @@ export function App({
                     <div className="pop guides">
                       <h4>教学辅助</h4>
                       {Object.entries(guides)
-                        .filter(([k]) => k !== '肌纤维方向' || (food.meat && food.id !== 'salmon'))
+                        .filter(([k]) => k !== '肌纤维方向' || (food.meat && food.category === '肉类'))
                         .map(([k, v]) => (
                           <label key={k}>
                             <input
@@ -1045,6 +1061,9 @@ export function App({
             {inspect === 'live' && frame && time > 0 && !preview && !frame.finish && (
               <div className="cue">
                 <b>第 {frame.i + 1} 刀</b> · {frame.stroke.label} · {frame.part}
+                {frame.stroke.tilt && frame.stroke.tilt !== 90
+                  ? ' · 刀身 ' + frame.stroke.tilt + '°'
+                  : ''}
                 {frame.stroke.rootStop ? ' · 留根 ' + frame.stroke.rootStop + ' mm' : ''}
                 {frame.stroke.clearance ? ' · 留底 ' + frame.stroke.clearance + ' mm' : ''}
               </div>
@@ -1246,7 +1265,7 @@ export function App({
               <h4>怎样读角度</h4>
               <p>
                 刀刃夹角从砧板上方看，以长轴为基准。刀身竖直时与板面成
-                90°。滚动角是食材绕长轴转过的角度。横切时沿长轴测量进刀距离，纵切时沿宽度方向测量。
+                90°，斜片和麦穗花刀时会倾斜刀身。滚动角是食材绕长轴转过的角度。横切时沿长轴测量进刀距离，纵切时沿宽度方向测量。
               </p>
               <h4>安全练习</h4>
               <p>

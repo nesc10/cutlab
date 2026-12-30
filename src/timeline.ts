@@ -79,6 +79,7 @@ export function separations({ strokes }: Lesson) {
       !prior ||
       s.angle !== prior.angle ||
       s.roll !== prior.roll ||
+      (s.tilt ?? 90) !== (prior.tilt ?? 90) ||
       (s.label !== prior.label && (!s.pitch || s.pitch !== prior.pitch))
     // A transverse plane is invariant to offsets along the board's Z axis.
     // Retain the previous strips' spacing as each is cross-cut into dice.
